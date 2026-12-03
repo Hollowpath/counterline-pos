@@ -6,6 +6,39 @@ A multi-outlet retail point-of-sale system built with Spring Boot, PostgreSQL, R
 
 All data is synthetic. Payments are recorded, not processed, and the project is a demo, not production-ready (see [Status and limits](#status-and-limits)).
 
+## Try the central flow
+
+A cashier records a sale at one outlet, and head office sees the resulting business data. This is the shortest path through that story, using the packaged local application.
+
+1. Start it from the repository root in its own Compose project, so it gets a fresh demo database: `docker compose -p counterline-demo --profile app up --build -d app` (needs Docker; port 8090 must be free, so stop or move any other app already using it first). Naming only the `app` service starts just the packaged app and its own database, not the development database. Wait until `http://localhost:8090/actuator/health` reports `"status":"UP"`; if it does not, read `docker compose -p counterline-demo --profile app logs app`. More under [Run in Docker](#run-in-docker).
+2. Open the POS at `http://localhost:8090/` and choose **Counterline Bukit Bintang**.
+3. Set up the till with manager PIN `999999`.
+4. Sign in as cashier **Aisyah Rahman** with PIN `111111`.
+5. Open the register if it is closed: open the menu (the button at the bottom-left of the till), choose **Manage Register**, choose **Open Register** if the register is closed, confirm the opening float of RM0.00, then choose **Point of Sale** in the menu to go back to the till.
+6. Add **White Stand Pouch → WSP Caramel**.
+7. Choose **Pay → Cash → Confirm payment**.
+8. Expect **Sale complete**, showing RM16.00 paid.
+9. Open the dashboard at `http://localhost:8090/dashboard.html` and sign in as Head Office with `admin@counterline.test` / `counterline-demo`.
+10. On **Overview**, choose the **Today** period (the page opens on **7 days**) and the **Counterline Bukit Bintang** outlet filter (it starts on **All outlets**). On a fresh demo database where this was the only sale recorded, expect **Orders 1** and **Net sales RM16.00**. Optionally open **Items & Prices** and confirm WSP Caramel is RM16.00.
+
+Every credential here is a public, localhost-only demo credential for synthetic data. No private account is needed.
+
+**Fresh database, and cleanup.** A Compose project keeps its database in its own volume, and that database starts empty the first time a new project name is used. Reusing `counterline-demo` keeps its data, so re-running the walkthrough in it, or running the Playwright smoke tests against it (each full run records one sale), adds to the Overview figures. Use the same `-p counterline-demo` on every command for this walkthrough. When you are done, stop it with `docker compose -p counterline-demo --profile app down`, which removes the containers and network and preserves the volumes. Deleting the demo data is a separate, explicit choice for this disposable project only: `docker compose -p counterline-demo --profile app down -v` removes the volumes of the `counterline-demo` project and no other project's. The demo seeds a catalogue, outlets and staff but no sales, and Overview counts an order on the day it was paid, less refunds, so a single cash sale of RM16.00 is expected to give one order and RM16.00 net sales (`SalesOverviewService`). Today follows the business time zone (`Asia/Kuala_Lumpur` by default). This expected result comes from reading the code; it has not been confirmed in a runtime walkthrough.
+
+**What is checked how.**
+
+- *Expected results of this walkthrough (not asserted by any test):* the Sale complete dialog reads RM16.00 paid, and Overview shows one order and RM16.00 net sales for Counterline Bukit Bintang today.
+- *Verified by the Playwright smoke tests:* `till.e2e.ts` sets up the till, signs in, opens the register if needed, adds WSP Caramel, checks the cart total is RM16.00, pays in cash and checks that the **Sale complete** dialog appears. It does not assert the "RM16.00 paid" text. `dashboard.e2e.ts` checks head-office sign-in, that the sales overview appears and that WSP Caramel is priced at 16.00 in Items & Prices. It does not check that this sale appears in Overview; that is a manual check. Each full run of the suite records one sale in the database it runs against. CI runs both files against the packaged image.
+- To rerun the smoke tests yourself, follow the full setup (building the image, waiting for health, installing frontend dependencies and Playwright Chromium) in [docs/testing.md](docs/testing.md#end-to-end-smoke-tests-frontende2e).
+
+## Inspectable engineering decisions
+
+- **Separate authorization channels.** Till, dashboard, display and single-action approval tokens are different channels, so a token for one is refused on another. A manager approval token is short-lived, tied to one operation and single-use, and protects discounts, voids and refunds. See `CustomerDisplayIntegrationTest.aDisplayTokenOpensOnlyTheDisplayApiAndAStaffTokenCannotUseIt`, `ManagerApprovalIntegrationTest.onlyADiscountApprovalApprovesADiscount` and `StaffSessionRevocationIntegrationTest`. To see it, void or refund an order in the POS: it asks for a manager PIN (`999999`).
+- **Money and order state.** Recording a payment is idempotent: a retried request with the same client request id returns the already-paid order instead of paying twice. Optimistic locking guards orders, registers, staff and outlets, and pessimistic locks guard loyalty balances. See `CheckoutApiIntegrationTest` (`retryingWithTheSameClientRequestIdReturnsTheOriginalOrder`, `concurrentDuplicateSubmissionsRecordTheSaleOnce`). These tests run against a real PostgreSQL container: `(cd backend && ./mvnw test)`.
+- **One packaged image, tested as shipped.** The Docker image serves the API and all three web apps from one origin. The CI packaged-image job builds it, scans it with Trivy, starts it with Compose and runs the Playwright smoke tests against it. To reproduce locally, follow the smoke-test setup in [docs/testing.md](docs/testing.md#end-to-end-smoke-tests-frontende2e).
+
+The rest of the engineering detail (multi-outlet model, database, CI, AWS) is under [Engineering details](#engineering-details).
+
 ## The three interfaces
 
 | Interface | Used by | What it does |
@@ -14,17 +47,17 @@ All data is synthetic. Payments are recorded, not processed, and the project is 
 | **Customer display** (`/display.html`) | Customer, on a paired second screen | Shows the current sale, member sign-up/sign-in by phone number, and rotating posters while idle |
 | **Dashboard** (`/dashboard.html`) | Head office and outlet managers | Outlets, staff, catalogue and prices, discounts and vouchers, customers, till devices, sales reports |
 
-| POS: a sale in progress | POS: taking payment |
+| POS: an RM48 example sale in progress (not the RM16 walkthrough) | POS: taking payment for that RM48 sale |
 | --- | --- |
 | ![POS with three items (two lines) in the cart](docs/screenshots/pos-sale.png) | ![Payment dialog with cash selected](docs/screenshots/pos-payment.png) |
 
-| Customer display | Dashboard overview |
+| Customer display showing the same RM48 order | Dashboard overview: earlier synthetic sales, 7 days, all outlets |
 | --- | --- |
 | ![Customer display showing the order and member prompt](docs/screenshots/customer-display.png) | ![Dashboard overview with sales figures for the outlets](docs/screenshots/dashboard-overview.png) |
 
-Screenshots show the local sample catalogue and synthetic sales, captured from the packaged app. The full feature list is in [docs/features.md](docs/features.md).
+Screenshots show the local sample catalogue and synthetic sales, captured from the packaged app. The first three show one RM48 example cart (two WSP Caramel and one WSP BBQ), which is different from the single RM16.00 sale in the walkthrough above. The dashboard screenshot shows four earlier synthetic orders (RM214.00) for the 7-day period across all outlets, not the result of the walkthrough. The full feature list is in [docs/features.md](docs/features.md).
 
-## Engineering highlights
+## Engineering details
 
 - **Multi-outlet model.** Each outlet has its own staff, till devices and cash registers. All outlets share one configured business time zone, which defines report days, receipts and promotion dates.
 - **Authentication and authorization.** Stateless JWT with separate channels for till, dashboard, display and single-action approval, so a token for one cannot be used on another. Staff PINs are hashed with a server-side pepper, dashboard passwords with BCrypt, and failed attempts are throttled with counts stored in PostgreSQL. Tokens end when a person is deactivated or their PIN, role or outlet changes.
@@ -91,8 +124,8 @@ Local-only sample accounts (seeded by the `local` profile, outlet codes `O1` and
 
 | Where | Who | Credential |
 | --- | --- | --- |
-| POS, outlet `O1` | Staff / Manager | PIN `111111` / `999999` |
-| POS, outlet `O2` | Staff / Manager | PIN `222222` / `888888` |
+| POS, outlet `O1` (Counterline Bukit Bintang) | Staff (Aisyah Rahman) / Manager (Daniel Lim) | PIN `111111` / `999999` |
+| POS, outlet `O2` (Counterline Cheras) | Staff (Farid Hassan) / Manager (Mei Ling Tan) | PIN `222222` / `888888` |
 | Dashboard | Head office | `admin@counterline.test` / `counterline-demo` |
 | Dashboard | Managers | `daniel@counterline.test` (`O1`), `meiling@counterline.test` (`O2`) / `counterline-demo` |
 
