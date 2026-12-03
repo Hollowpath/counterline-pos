@@ -28,21 +28,40 @@ Playwright tests (`@playwright/test`, Chromium only, line reporter; configuratio
 
 - **Display posters (`posters.e2e.ts`):** the display app is opened with its own API answered by Playwright route interception and moved with the page clock (the machine clock is never changed): named keys show only their accurate posters, unknown keys are ignored, and a missing, failed, already-expired or expired answer leaves only neutral posters.
 - **Other files:** the security headers and Content-Security-Policy (`csp.e2e.ts`), and, in `till.e2e.ts`, the register's opening float and pay-out limit and the phone-width cart.
-- **Dashboard:** head office signs in, the sales overview appears, and Items & Prices shows a seeded folder and item with its price.
-- **Till:** the iPad is set up for the sample outlet with the manager PIN, the cashier signs in, the register is opened if it is closed, a seeded item is added and paid for in cash, and the "Sale complete" dialog confirms the sale was recorded. An outlet has one till, so a till left over from an earlier run against the same database is reset first through the dashboard, as head office would.
+- **Dashboard:** head office signs in, the sales overview appears, and Items & Prices shows a seeded folder and WSP Caramel at 16.00. The test does not check any figure in Overview, so that a recorded sale shows up there (the README walkthrough, step 10) is a manual check.
+- **Till:** the iPad is set up for the sample outlet with the manager PIN, the cashier signs in, the register is opened if it is closed, WSP Caramel is added, the cart total is checked to be RM16.00, it is paid for in cash, and the "Sale complete" dialog is checked to appear. The test does not assert the dialog's amount text ("RM16.00 paid"). An outlet has one till, so a till left over from an earlier run against the same database is reset first through the dashboard, as head office would.
+
+Prerequisites: Docker (running), Node.js 22 and a free port 8090 (stop or move any other app using it first). This uses a dedicated Compose project, `counterline-demo`, so the run gets a fresh database and never touches the development database; use the same `-p counterline-demo` on every command. From the repository root:
 
 ```bash
-# from the repository root
-docker compose --profile app up --no-build -d     # after building counterline-pos:local; wait for /actuator/health
-cd frontend
-npm ci
-npx playwright install chromium                   # once
-npm run test:e2e
-cd ..                                             # back to the repository root
-docker compose --profile app down                 # without -v: that would also remove the development database volume
+# 1. Build the image Compose runs (the tests do not build or start anything)
+docker build -t counterline-pos:local .
+
+# 2. Start only the packaged app and its own database (not the development database)
+docker compose -p counterline-demo --profile app up --no-build -d app
+
+# 3. Wait for the health check: up to 36 attempts, each request capped at 5 seconds, with a 5-second pause after a failed attempt.
+#    Steps 4 and 5 run only if the app reported UP; otherwise the app's logs are printed and no tests run.
+ok=; for i in $(seq 1 36); do if curl -fsS --connect-timeout 2 --max-time 5 http://localhost:8090/actuator/health | grep -q '"status":"UP"'; then ok=1; break; fi; sleep 5; done
+if [ -z "$ok" ]; then
+  echo "Not healthy, so the tests were not run. The app's logs follow:"
+  docker compose -p counterline-demo --profile app logs app
+else
+  # 4. Frontend dependencies and the browser Playwright drives
+  #    (once; on Linux use `npx playwright install --with-deps chromium`)
+  # 5. Run the smoke tests
+  (cd frontend && npm ci && npx playwright install chromium && npm run test:e2e)
+fi
+
+# 6. Stop the app: removes its containers and network and keeps the volumes, so the database survives
+docker compose -p counterline-demo --profile app down
 ```
 
-Each run records one more sale in the Compose `app` database. These tests prove that the packaged application serves all three web apps (POS, customer display and dashboard) and completes one sign-in and one sale; they are not a regression suite.
+Only if you want the demo data gone, and only for this disposable project: `docker compose -p counterline-demo --profile app down -v` deletes the volumes of the `counterline-demo` project and no other project's.
+
+To use another address, set `E2E_BASE_URL`. If port 8090 is already taken or the health check never reports `UP`, look at `docker compose -p counterline-demo --profile app logs app`.
+
+Each run of the suite records one sale in the database it runs against. The database starts empty the first time a new Compose project name is used. Reusing `counterline-demo` keeps its data, because ordinary `down` removes containers and networks but preserves volumes, so repeated runs accumulate sales; a new project name, or the explicit `down -v` above, gives an empty one. These tests prove that the packaged application serves all three web apps (POS, customer display and dashboard) and completes one sign-in and one sale; they are not a regression suite.
 
 ### Static checks
 
@@ -79,7 +98,7 @@ The Docker image build skips tests (`-DskipTests`); run them separately before b
 - **Backend:** Java 21 (Temurin) with the Maven cache, then `sh ./mvnw -B verify` in `backend`. This runs the full backend suite, with PostgreSQL provided by Testcontainers through the runner's Docker, and packages the Spring Boot jar.
 - **Frontend:** Node.js 22 with the npm cache, then `npm ci`, `npm run lint`, `npm test` and `npm run build` in `frontend`, as separate steps.
 - **Infrastructure:** Node.js 22 with the npm cache, then `npm ci`, `npm run build` (type-check) and `npm test` in `infrastructure`. These are the synthesis tests described below. The job needs no AWS credentials, contacts no AWS service, and runs no `cdk diff`, `synth` or `deploy`.
-- **Packaged image:** builds the root `Dockerfile` as `counterline-pos:local`, scans that image with Trivy (`aquasecurity/trivy-action`, pinned to a commit SHA; table output in the job log only) for OS-package and application-library vulnerabilities, and fails the job for any HIGH or CRITICAL vulnerability that has a fix available (vulnerabilities with no fix available are excluded by the configured `ignore-unfixed` policy; there is no project-specific ignore file and no CVE is suppressed). Only if the scan passes does it start the Compose `app` profile with `--no-build` (so that exact image runs, with its own database and the `local` profile), and polls `http://localhost:8090/actuator/health` for `"status":"UP"` for up to three minutes. Container status and application logs are printed only if that fails, and the containers and their volumes are always removed on the runner. Once the app is healthy, the same job runs the end-to-end smoke tests against it (below): Node.js 22 with the npm cache, `npm ci` in `frontend`, Chromium installed with `npx playwright install --with-deps chromium`, then `npm run test:e2e`. It does not rerun the backend or frontend unit tests, push an image, or use AWS or credentials, and it uploads no test artifacts. Trivy itself is installed by a separate CI step (release v0.70.0, tarball pinned by SHA-256, up to five bounded download attempts with the HTTP status, size and hash logged), and the action is run with `skip-setup-trivy`; the scan still reads the exact image built above and keeps the same threshold and failure behavior. Dependabot does not update that version or hash, so a Trivy upgrade is a manual change to `ci.yml` (verify the new hash against the release checksums). This workflow change has not yet run on GitHub.
+- **Packaged image:** builds the root `Dockerfile` as `counterline-pos:local`, scans that image with Trivy (`aquasecurity/trivy-action`, pinned to a commit SHA; table output in the job log only) for OS-package and application-library vulnerabilities, and fails the job for any HIGH or CRITICAL vulnerability that has a fix available (vulnerabilities with no fix available are excluded by the configured `ignore-unfixed` policy; there is no project-specific ignore file and no CVE is suppressed). Only if the scan passes does it start the Compose `app` profile with `--no-build` (so that exact image runs, with its own database and the `local` profile), and polls `http://localhost:8090/actuator/health` for `"status":"UP"` for up to three minutes. Container status and application logs are printed only if that fails, and the containers and their volumes are always removed on the runner. Once the app is healthy, the same job runs the end-to-end smoke tests against it (below): Node.js 22 with the npm cache, `npm ci` in `frontend`, Chromium installed with `npx playwright install --with-deps chromium`, then `npm run test:e2e`. It does not rerun the backend or frontend unit tests, push an image, or use AWS or credentials, and it uploads no test artifacts. Trivy itself is installed by a separate CI step (release v0.70.0, tarball pinned by SHA-256, up to five bounded download attempts with the HTTP status, size and hash logged), and the action is run with `skip-setup-trivy`; the scan still reads the exact image built above and keeps the same threshold and failure behavior. Dependabot does not update that version or hash, so a Trivy upgrade is a manual change to `ci.yml` (verify the new hash against the release checksums). A run on `main` on 9 November 2026 (run 42580942297) completed this job, including the Trivy installation and the smoke tests; whether later runs passed is shown by GitHub Actions.
 
 A newer run on the same ref cancels an older one still in progress. Dependency version updates are proposed by Dependabot, configured in `.github/dependabot.yml` for Maven (`backend`), npm (`frontend` and `infrastructure`), GitHub Actions and the Dockerfile's base images and Compose's images. Only minor and patch updates are proposed: Java 21, Node 22 and PostgreSQL 17 stay pinned. Dependabot opens pull requests that run this workflow and is not part of it.
 

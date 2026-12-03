@@ -53,8 +53,20 @@ Smoke test the exact image just built. Compose runs `counterline-pos:local`, so 
 ```bash
 docker tag counterline-pos:"$TAG" counterline-pos:local
 docker compose --profile app up --no-build -d
-curl -s http://localhost:8090/actuator/health        # expect "status":"UP"
-# open http://localhost:8090/dashboard.html and sign in with a local sample account (README)
+# wait for the health check: up to 36 attempts, each request capped at 5 seconds, with a 5-second pause after a failed attempt
+ok=; for i in $(seq 1 36); do if curl -fsS --connect-timeout 2 --max-time 5 http://localhost:8090/actuator/health | grep -q '"status":"UP"'; then ok=1; break; fi; sleep 5; done
+if [ -z "$ok" ]; then
+  echo "Not healthy: stop here and do not continue to section 4. The app's logs follow:"
+  docker compose --profile app logs app
+else
+  curl -s --max-time 5 http://localhost:8090/actuator/health        # expect "status":"UP"
+  # now open http://localhost:8090/dashboard.html and sign in with a local sample account (README)
+fi
+```
+
+When the manual sign-in is done, or after a failed health check, tear the app down (the app's volume is kept):
+
+```bash
 docker compose --profile app down
 ```
 
