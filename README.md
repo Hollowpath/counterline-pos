@@ -162,6 +162,7 @@ From the repository root: `(cd backend && ./mvnw test)` (needs Docker) and `(cd 
 - [AWS deployment status and roadmap](docs/aws-deployment.md): what the stack defines, cost, and what is planned
 - [AWS release checklist](docs/aws-release-checklist.md): on-demand deploy and teardown runbook
 - [Deployment verification, 2026-10-31](docs/deployment-verification-2026-10-31.md): record of one temporary deployment and its checks
+- [Deployment verification, 2026-12-03](docs/deployment-verification-2026-12-03.md): record of a second temporary deployment, first-run bootstrap and a manual till and dashboard check
 - [Engineering readiness](docs/engineering-readiness.md): scope, evidence policy, known gaps
 - [infrastructure/README.md](infrastructure/README.md): operator guide for the CDK stack
 - [Security policy](SECURITY.md): supported version and how to report a vulnerability
