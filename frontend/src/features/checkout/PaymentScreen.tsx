@@ -9,7 +9,7 @@ import { useCountdown } from '../../lib/useCountdown'
 import { PrintReceiptButton } from '../receipts/PrintReceiptButton'
 import { printReceipt } from '../receipts/printReceipt'
 import { checkoutPaths, type Order, type PaymentInput, type PaymentMethod } from './types'
-import { dialogActions } from '../../styles/ui'
+import { dialogActions, focusRingDark } from '../../styles/ui'
 
 interface PendingPayment {
   method: PaymentMethod
@@ -147,12 +147,12 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
   return (
     <Dialog title="Payment" onClose={busy ? undefined : onCancel}>
       <dl className="mb-5 grid grid-cols-2 gap-3 [&_dd]:mt-1 [&_dd]:text-[1.6rem] [&_dd]:font-bold [&_dd]:tracking-tight [&_dd]:tabular-nums [&_div]:rounded-2xl [&_div]:p-4 [&_dt]:text-xs [&_dt]:font-semibold [&_dt]:tracking-wider [&_dt]:uppercase">
-        {/* The total on grey, what is left to pay lit in indigo. */}
+        {/* The total on grey, what is left to pay on a pale indigo tint: Confirm payment stays the one saturated block. */}
         <div className="bg-zinc-100 ring-1 ring-zinc-200/70 ring-inset [&_dt]:text-zinc-500">
           <dt>{totalLabel}</dt>
           <dd>{formatRM(amountDueSen)}</dd>
         </div>
-        <div className="bg-linear-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/25 [&_dt]:text-indigo-100">
+        <div className="bg-indigo-50 text-indigo-950 ring-1 ring-indigo-200 ring-inset [&_dt]:text-indigo-700">
           <dt>Remaining</dt>
           <dd data-testid="remaining">{formatRM(remainingSen)}</dd>
         </div>
@@ -221,7 +221,7 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
               <button
                 key={option.id}
                 type="button"
-                className="rounded-2xl bg-white px-2 py-4 text-sm font-semibold text-zinc-700 shadow-xs ring-1 ring-zinc-200 transition ring-inset enabled:hover:-translate-y-0.5 enabled:hover:shadow-md enabled:hover:ring-indigo-300 disabled:opacity-35 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-700 aria-pressed:ring-2 aria-pressed:ring-indigo-500"
+                className={`rounded-2xl bg-white px-2 py-4 text-sm font-semibold text-zinc-700 shadow-xs ring-1 ring-zinc-200 transition ring-inset enabled:hover:-translate-y-0.5 enabled:hover:shadow-md enabled:hover:ring-indigo-300 disabled:opacity-35 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-800 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:before:mr-1.5 aria-pressed:before:[content:'✓'_/_''] ${focusRingDark}`}
                 aria-pressed={option.id === methodId}
                 disabled={kindTaken(option.kind)}
                 onClick={() => chooseMethod(option)}
@@ -306,14 +306,14 @@ function SaleComplete({ order, changeSen, onDone, doneLabel }: {
         <span className="mb-2 grid size-16 animate-check-pop place-items-center rounded-full bg-green-100 text-3xl text-green-600 ring-8 ring-green-50" aria-hidden="true">✓</span>
         <p className="text-[2.2rem] leading-tight font-bold tracking-tight">{order.orderNumber}</p>
         <p className="text-sm font-medium text-zinc-600">Receipt {order.receiptCode}</p>
-        <p className="text-sm text-zinc-500">{formatRM(toSen(order.total))} paid</p>
+        <p className="text-lg font-bold text-zinc-900 tabular-nums">{formatRM(toSen(order.total))} paid</p>
         {changeSen > 0 && (
           <p className="mt-4 w-full rounded-2xl bg-linear-to-br from-green-500 to-green-700 p-4 text-[1.6rem] font-extrabold tracking-tight text-white shadow-lg shadow-green-600/25 tabular-nums" role="status">
             Change {formatRM(changeSen)}
           </p>
         )}
       </div>
-      <p className="mb-3 text-center text-xs font-medium text-zinc-400" aria-live="polite">
+      <p className="mb-3 text-center text-sm font-medium text-zinc-600 tabular-nums" aria-live="polite">
         Closing in {secondsLeft}s
       </p>
       <div className="grid grid-cols-2 gap-2">

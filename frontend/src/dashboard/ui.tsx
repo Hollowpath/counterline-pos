@@ -69,11 +69,22 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   )
 }
 
-/** A headline figure, on a card with the item tiles' indigo glow along the top. */
-export function Tile({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
+/**
+ * A headline figure on a plain white card. The one marked `lead` (net sales) gets a thin solid indigo
+ * top edge, an indigo outline and an indigo label; the geometry is the same for every tile. (No
+ * tint: the red "down" delta lines drop below 4.5:1 on one.)
+ */
+export function Tile({ label, value, lead = false, children }: { label: string; value: string; lead?: boolean; children?: ReactNode }) {
   return (
-    <div className="relative flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl bg-white px-5 pt-5 pb-4 shadow-sm ring-1 ring-zinc-900/5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-linear-to-r before:from-indigo-500 before:to-fuchsia-500 before:content-['']">
-      <dt className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">{label}</dt>
+    <div
+      className={[
+        'relative flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl px-5 pt-5 pb-4 shadow-sm ring-1',
+        lead
+          ? "bg-white ring-indigo-300 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-indigo-600 before:content-['']"
+          : 'bg-white ring-zinc-900/5',
+      ].join(' ')}
+    >
+      <dt className={`text-xs font-semibold tracking-wider uppercase ${lead ? 'text-indigo-700' : 'text-zinc-500'}`}>{label}</dt>
       <dd className="text-[1.75rem] leading-tight font-bold tracking-tight text-zinc-900 max-md:text-[1.35rem]">{value}</dd>
       {children}
     </div>

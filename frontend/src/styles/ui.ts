@@ -13,6 +13,12 @@ export const appBarTab = [
   'aria-[current=page]:shadow-[inset_0_-2px_0_var(--color-indigo-400)]',
 ].join(' ')
 
+/**
+ * Keyboard focus for controls whose fill or selection is already indigo (Place Order, the payment
+ * methods): a dark ring set off by a gap, so focus is never read as a fill or as "selected".
+ */
+export const focusRingDark = 'focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-zinc-900'
+
 /** The screen's name in the middle of the bar ("Past Orders"). */
 export const appBarTitle = 'flex-1 self-center text-center text-sm font-semibold tracking-wide text-white'
 

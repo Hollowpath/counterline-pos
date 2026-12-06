@@ -34,7 +34,11 @@ const bigOnCard = 'text-[1.7rem] leading-tight font-bold tracking-tight text-zin
 const primary = 'rounded-2xl bg-linear-to-r from-indigo-600 to-violet-600 p-4 text-lg font-semibold text-white shadow-lg shadow-indigo-600/25 transition enabled:hover:brightness-110 enabled:active:scale-[0.98] disabled:opacity-50'
 const secondary = 'rounded-2xl bg-white p-4 text-lg font-semibold text-zinc-700 shadow-xs ring-1 ring-zinc-200 transition ring-inset enabled:hover:bg-zinc-50 enabled:active:scale-[0.98]'
 /** A grey button on the charcoal (Register Member). */
-const secondaryOnDark = 'rounded-2xl bg-zinc-600 p-4 text-lg font-semibold text-white shadow-lg shadow-black/20 ring-1 ring-white/10 transition ring-inset enabled:hover:bg-zinc-500 enabled:active:scale-[0.98]'
+/** Keyboard focus on the charcoal: a white ring set off by a gap (the default indigo one vanishes against Login's indigo). */
+const focusOnDark = 'focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-white'
+const secondaryOnDark = `rounded-2xl bg-zinc-600 p-4 text-lg font-semibold text-white shadow-lg shadow-black/20 ring-1 ring-white/10 transition ring-inset enabled:hover:bg-zinc-500 enabled:active:scale-[0.98] ${focusOnDark}`
+/** Login on the charcoal: solid indigo, no gradient or glow, so the order total stays the strongest thing on the screen. */
+const loginOnDark = `rounded-2xl bg-indigo-600 p-4 text-lg font-semibold text-white ring-1 ring-white/10 transition ring-inset enabled:hover:bg-indigo-500 enabled:active:scale-[0.98] ${focusOnDark}`
 // The sign-up form.
 const row = 'flex gap-3 max-md:flex-col [&>*]:min-w-0'
 const textLabel = 'flex flex-1 flex-col gap-1.5 text-sm font-medium text-zinc-700'
@@ -104,7 +108,7 @@ export function MemberPanel({ state, memberName }: { state: DisplayState | null;
         <div className={`${panel} text-center`}>
           <p className={big}>Are you a member?</p>
           <p>Members get free treats and rewards with every purchase.</p>
-          <button type="button" className={primary} onClick={() => setMode('login')}>
+          <button type="button" className={loginOnDark} onClick={() => setMode('login')}>
             Login
           </button>
           <button type="button" className={secondaryOnDark} onClick={() => setMode('signup')}>

@@ -1,4 +1,5 @@
 /* The Point of Sale's tiles and cart, as Tailwind classes shared by its components. */
+import { focusRingDark } from '../../styles/ui'
 
 /** The grid of folder or item tiles: 5 across on the iPad, 3 on a phone or in portrait. */
 export const tileGrid = 'grid grid-cols-5 gap-3 max-md:grid-cols-3 max-md:gap-2'
@@ -25,6 +26,27 @@ export const discountTile = [
 export const tilePrice = [
   'rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold tracking-normal text-zinc-600 normal-case tabular-nums',
   'group-aria-pressed:bg-white/20 group-aria-pressed:text-white',
+].join(' ')
+
+/** The cart's two closing buttons share one size; their fills differ (Place Order indigo, Pay charcoal). */
+const cartButton = 'rounded-xl px-2 py-3.5 text-base font-bold transition enabled:active:scale-[0.98]'
+
+/** Place Order: indigo, flat of any glow so it does not outweigh Pay. */
+export const placeOrderButton = [
+  cartButton,
+  'bg-linear-to-b from-indigo-500 to-indigo-600 text-white enabled:hover:brightness-110',
+  focusRingDark,
+].join(' ')
+
+/**
+ * Pay: solid charcoal with white text when it can be tapped; flat light grey with a border and
+ * dark-grey text (full opacity, so the label stays readable) when it cannot.
+ */
+export const payButton = [
+  cartButton,
+  'bg-zinc-800 text-white enabled:hover:bg-zinc-700',
+  'disabled:bg-zinc-200 disabled:text-zinc-600 disabled:opacity-100 disabled:ring-1 disabled:ring-zinc-400/70 disabled:ring-inset',
+  focusRingDark,
 ].join(' ')
 
 /** A line under a cart line's name (options, note, discount). */
