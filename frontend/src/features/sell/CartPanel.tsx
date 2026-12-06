@@ -21,7 +21,7 @@ import {
 } from './cart'
 import type { QuoteState } from './useCartQuote'
 import { useMemberPerks } from './useMemberPerks'
-import { cartNotice, lineDetail, removeX } from './styles'
+import { cartNotice, lineDetail, payButton, placeOrderButton, removeX } from './styles'
 
 const NEEDS_MEMBER = 'Add member'
 
@@ -339,10 +339,10 @@ export function CartPanel({
         <span className="text-2xl font-bold tracking-tight tabular-nums" data-testid="cart-total">{formatRM(cartTotalSen(cart))}</span>
       </footer>
       <div className="mx-3 mb-3 grid grid-cols-[2fr_1fr] gap-2 rounded-b-2xl bg-zinc-100 px-2 pb-2">
-        <button type="button" className="rounded-xl bg-linear-to-b from-indigo-500 to-indigo-600 px-2 py-3.5 text-base font-bold text-white shadow-lg shadow-indigo-600/30 transition enabled:hover:brightness-110 enabled:active:scale-[0.98]" disabled={empty || busy} onClick={onPlaceOrder}>
+        <button type="button" className={placeOrderButton} disabled={empty || busy} onClick={onPlaceOrder}>
           {busy ? 'Placing…' : 'Place Order'}
         </button>
-        <button type="button" className="rounded-xl bg-zinc-300 px-2 py-3.5 text-base font-bold text-zinc-800 transition enabled:hover:bg-zinc-400/70 enabled:active:scale-[0.98]" disabled={empty || busy || blocked} onClick={onPay}>
+        <button type="button" className={payButton} disabled={empty || busy || blocked} onClick={onPay}>
           Pay
         </button>
       </div>

@@ -157,7 +157,7 @@ function CartLines({ cart }: { cart: CartView }) {
             <dd>−{rm(cart.discount)}</dd>
           </div>
         )}
-        <div className="-mx-6 mt-3 -mb-4 rounded-b-3xl bg-linear-to-r from-indigo-600 to-violet-600 px-6! py-4! text-[2rem]! font-bold text-white!" data-testid="display-total">
+        <div className="-mx-6 mt-3 -mb-4 rounded-b-3xl bg-indigo-700 px-6! py-4! text-[2rem]! font-extrabold text-white!" data-testid="display-total">
           <dt>Total</dt>
           <dd>{rm(cart.total)}</dd>
         </div>

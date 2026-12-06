@@ -261,7 +261,7 @@ function Figures({ overview, previousLabel }: { overview: Overview; previousLabe
   const compare = (pick: (figures: SalesFigures) => number) => ({ now: pick(current), before: pick(previous), previousLabel })
   return (
     <dl className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-md:gap-3">
-      <Figure label="Net sales" value={rm(current.netSales)} {...compare((figures) => figures.netSales)} />
+      <Figure lead label="Net sales" value={rm(current.netSales)} {...compare((figures) => figures.netSales)} />
       <Figure label="Orders" value={String(current.orders)} {...compare((figures) => figures.orders)} />
       <Figure label="Average order" value={rm(current.averageOrder)} {...compare((figures) => figures.averageOrder)} />
       <Figure label="Items sold" value={String(current.itemsSold)} {...compare((figures) => figures.itemsSold)} />
@@ -283,9 +283,10 @@ function Figures({ overview, previousLabel }: { overview: Overview; previousLabe
   )
 }
 
-function Figure({ label, value, now, before, previousLabel }: {
+function Figure({ label, value, lead, now, before, previousLabel }: {
   label: string
   value: string
+  lead?: boolean
   now: number
   before: number
   previousLabel: string
@@ -293,7 +294,7 @@ function Figure({ label, value, now, before, previousLabel }: {
   const change = before === 0 ? null : Math.round(((now - before) / before) * 100)
   const tone = change === null ? 'text-zinc-500' : change >= 0 ? 'font-semibold text-green-700' : 'font-semibold text-red-600'
   return (
-    <Tile label={label} value={value}>
+    <Tile label={label} value={value} lead={lead}>
       <span className={`text-xs ${tone}`}>
         {change === null ? `none ${previousLabel}` : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}% vs ${previousLabel}`}
       </span>
