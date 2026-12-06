@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/http'
 import { useApi } from '../../api/useApi'
 import { Dialog } from '../../components/Dialog'
@@ -62,7 +62,10 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
   const [methodId, setMethodId] = useState<number | null>(null)
   const [amountInput, setAmountInput] = useState(senToInput(amountDueSen))
   const [reference, setReference] = useState('')
-  const [fieldError, setFieldError] = useState<string | null>(null)
+  // A validation message and the field it is about: only that field is marked invalid and described by it.
+  const [fieldError, setFieldError] = useState<{ field: 'amount' | 'reference'; message: string } | null>(null)
+  const fieldErrorId = useId()
+  const errorOn = (field: 'amount' | 'reference') => fieldError?.field === field
 
   const method = methods.status === 'success' ? methods.data.find((m) => m.id === methodId) : undefined
   const isCash = method?.kind === 'CASH'
@@ -105,7 +108,7 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
     if (!method) return
     const enteredSen = parseRM(amountInput)
     if (enteredSen === null || enteredSen <= 0) {
-      setFieldError('Enter an amount such as 12.50')
+      setFieldError({ field: 'amount', message: 'Enter an amount such as 12.50' })
       return
     }
     let payment: PendingPayment
@@ -114,11 +117,11 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
       payment = { method, amountSen: Math.min(enteredSen, remainingSen), reference: '', tenderedSen: enteredSen }
     } else {
       if (enteredSen > remainingSen) {
-        setFieldError(`Amount cannot exceed the remaining ${formatRM(remainingSen)}`)
+        setFieldError({ field: 'amount', message: `Amount cannot exceed the remaining ${formatRM(remainingSen)}` })
         return
       }
       if (reference.trim() === '') {
-        setFieldError(`Enter the ${method.name} reference from the terminal`)
+        setFieldError({ field: 'reference', message: `Enter the ${method.name} reference from the terminal` })
         return
       }
       payment = { method, amountSen: enteredSen, reference: reference.trim(), tenderedSen: null }
@@ -240,8 +243,12 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
                   inputMode="decimal"
                   value={amountInput}
                   disabled={busy}
-                  aria-invalid={fieldError !== null}
-                  onChange={(event) => setAmountInput(event.target.value)}
+                  aria-invalid={errorOn('amount')}
+                  aria-describedby={errorOn('amount') ? fieldErrorId : undefined}
+                  onChange={(event) => {
+                    setAmountInput(event.target.value)
+                    if (errorOn('amount')) setFieldError(null)
+                  }}
                 />
               </label>
               {isCash ? (
@@ -255,13 +262,18 @@ export function PaymentScreen({ amountDueSen, totalLabel, onSubmit, onCancel, on
                     maxLength={60}
                     disabled={busy}
                     placeholder="From the terminal, e.g. 4432-0330"
-                    onChange={(event) => setReference(event.target.value)}
+                    aria-invalid={errorOn('reference')}
+                    aria-describedby={errorOn('reference') ? fieldErrorId : undefined}
+                    onChange={(event) => {
+                      setReference(event.target.value)
+                      if (errorOn('reference')) setFieldError(null)
+                    }}
                   />
                 </label>
               )}
             </>
           )}
-          {fieldError && <p className="text-sm font-medium text-red-600">{fieldError}</p>}
+          {fieldError && <p id={fieldErrorId} className="text-sm font-medium text-red-600">{fieldError.message}</p>}
 
           <div className={dialogActions}>
             <button type="button" className="btn" onClick={onCancel} disabled={busy}>

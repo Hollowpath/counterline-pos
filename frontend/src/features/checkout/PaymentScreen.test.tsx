@@ -122,6 +122,45 @@ describe('PaymentScreen', () => {
     expect(bodies).toHaveLength(0)
   })
 
+  it('an empty Visa reference marks the Reference field, not Amount, and the message describes it', async () => {
+    const bodies = stubApi()
+    const user = userEvent.setup()
+    renderScreen()
+
+    await pay(user, 'Visa')
+
+    const message = screen.getByText('Enter the Visa reference from the terminal')
+    const reference = screen.getByLabelText('Reference')
+    const amount = screen.getByLabelText('Amount (RM)')
+    expect(reference).toBeInvalid()
+    expect(reference).toHaveAttribute('aria-describedby', message.id)
+    expect(reference).toHaveAccessibleDescription('Enter the Visa reference from the terminal')
+    expect(amount).toBeValid()
+    expect(amount).not.toHaveAttribute('aria-describedby')
+    expect(bodies).toHaveLength(0)
+
+    // Typing a reference resolves it: no marking, no association, no message.
+    await user.type(reference, '4389-0340')
+    expect(reference).toBeValid()
+    expect(reference).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByText('Enter the Visa reference from the terminal')).not.toBeInTheDocument()
+  })
+
+  it('a reference error is cleared when the payment method changes', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderScreen()
+
+    await pay(user, 'Visa')
+    expect(screen.getByLabelText('Reference')).toBeInvalid()
+
+    await user.click(screen.getByRole('button', { name: 'DuitNow QR' }))
+    expect(screen.queryByText(/reference from the terminal$/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Reference')).toBeValid()
+    expect(screen.getByLabelText('Reference')).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByLabelText('Amount (RM)')).toBeValid()
+  })
+
   it('splits one card payment and cash, showing the change to give', async () => {
     const bodies = stubApi(() => json(order(), 201))
     const user = userEvent.setup()
@@ -177,6 +216,41 @@ describe('PaymentScreen', () => {
     expect(screen.getByText('Amount cannot exceed the remaining RM61.00')).toBeInTheDocument()
     expect(within(screen.getByRole('dialog')).queryByRole('list', { name: 'Payments' })).not.toBeInTheDocument()
     expect(bodies).toHaveLength(0)
+  })
+
+  it('an amount error marks Amount, not Reference, and the message describes it until the amount is changed', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderScreen()
+
+    await pay(user, 'Visa', { amount: '70', reference: '4389-0340' })
+
+    const message = screen.getByText('Amount cannot exceed the remaining RM61.00')
+    const amount = screen.getByLabelText('Amount (RM)')
+    const reference = screen.getByLabelText('Reference')
+    expect(amount).toBeInvalid()
+    expect(amount).toHaveAttribute('aria-describedby', message.id)
+    expect(amount).toHaveAccessibleDescription('Amount cannot exceed the remaining RM61.00')
+    expect(reference).toBeValid()
+    expect(reference).not.toHaveAttribute('aria-describedby')
+
+    await user.clear(amount)
+    await user.type(amount, '61')
+    expect(amount).toBeValid()
+    expect(amount).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByText('Amount cannot exceed the remaining RM61.00')).not.toBeInTheDocument()
+  })
+
+  it('an unreadable amount marks Amount for cash too', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderScreen()
+
+    await pay(user, 'Cash', { amount: 'abc' })
+
+    expect(screen.getByText('Enter an amount such as 12.50')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cash received (RM)')).toBeInvalid()
+    expect(screen.getByLabelText('Cash received (RM)')).toHaveAccessibleDescription('Enter an amount such as 12.50')
   })
 
   it('retries after a network failure with the same request id, so the sale is recorded once', async () => {
