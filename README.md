@@ -55,7 +55,7 @@ The rest of the engineering detail (multi-outlet model, database, CI, AWS) is un
 | --- | --- |
 | ![Customer display showing the order and member prompt](docs/screenshots/customer-display.png) | ![Dashboard overview with sales figures for the outlets](docs/screenshots/dashboard-overview.png) |
 
-Screenshots show the local sample catalogue and synthetic sales, captured from the packaged app. The first three show one RM48 example cart (two WSP Caramel and one WSP BBQ), which is different from the single RM16.00 sale in the walkthrough above. The dashboard screenshot shows four earlier synthetic orders (RM214.00) for the 7-day period across all outlets, not the result of the walkthrough. The full feature list is in [docs/features.md](docs/features.md).
+Screenshots show the local sample catalogue and synthetic sales, captured from the packaged app. The first three show one RM48 example cart (two WSP Caramel and one WSP BBQ), which is different from the single RM16.00 sale in the walkthrough above. The dashboard screenshot shows four earlier synthetic orders (RM230.00) for the 7-day period across all outlets, not the result of the walkthrough. The full feature list is in [docs/features.md](docs/features.md).
 
 ## Engineering details
 
