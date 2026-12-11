@@ -333,7 +333,7 @@ export function CartPanel({
       {/* On a phone the sale scrolls above its total and the Place Order / Pay buttons, which stay in view. */}
       <div className="max-md:sticky max-md:bottom-0 max-md:z-[1] max-md:bg-white">
       <footer className="mx-3 flex items-baseline justify-between rounded-t-2xl bg-zinc-100 px-4 pt-3 pb-2 text-zinc-900 ring-1 ring-zinc-200/70 ring-inset">
-        <span className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">
+        <span className="text-xs font-semibold tracking-wider text-zinc-600 uppercase">
           {itemCount} {itemCount === 1 ? 'Item' : 'Items'}
         </span>
         <span className="text-2xl font-bold tracking-tight tabular-nums" data-testid="cart-total">{formatRM(cartTotalSen(cart))}</span>

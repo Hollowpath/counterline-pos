@@ -57,7 +57,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           role="tab"
           aria-selected={option.value === value}
           className={[
-            'flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap text-zinc-500 transition hover:text-zinc-900',
+            'flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap text-zinc-600 transition hover:text-zinc-900',
             'aria-selected:bg-white aria-selected:font-semibold aria-selected:text-zinc-900 aria-selected:shadow-sm aria-selected:ring-1 aria-selected:ring-zinc-900/5',
           ].join(' ')}
           onClick={() => onChange(option.value)}
@@ -85,8 +85,11 @@ export function Tile({ label, value, lead = false, children }: { label: string; 
       ].join(' ')}
     >
       <dt className={`text-xs font-semibold tracking-wider uppercase ${lead ? 'text-indigo-700' : 'text-zinc-500'}`}>{label}</dt>
-      <dd className="text-[1.75rem] leading-tight font-bold tracking-tight text-zinc-900 max-md:text-[1.35rem]">{value}</dd>
-      {children}
+      {/* The note under the value belongs to the dd: a dl's groups hold only dt and dd. */}
+      <dd className="flex flex-col gap-1">
+        <span className="text-[1.75rem] leading-tight font-bold tracking-tight text-zinc-900 max-md:text-[1.35rem]">{value}</span>
+        {children}
+      </dd>
     </div>
   )
 }
