@@ -3,9 +3,10 @@ import { expect, test } from './fixtures'
 import { signInToDashboard, startTill } from './helpers'
 import type { Page } from '@playwright/test'
 
-// Accessibility scans of three rendered states of the packaged app. Axe findings are attached to the
-// report and do not fail the run (first pass); the behaviour assertions around them do. The till is
-// one per outlet, so these tests run one after another.
+// Accessibility scans of three rendered states of the packaged app. Each scan attaches its findings to
+// the report and then fails the test on any axe violation; axe's "incomplete" results are attached for
+// manual review and do not fail it. The behaviour assertions around the scans block as well. The till
+// is one per outlet, so these tests run one after another.
 test.describe.configure({ mode: 'serial' })
 
 /** The till with a sale in the cart: the White Stand Pouch folder, WSP Caramel. */

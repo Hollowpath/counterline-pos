@@ -273,7 +273,7 @@ export function CartPanel({
             <span className="font-semibold text-zinc-900 tabular-nums">{formatRM(lineTotalSen(line))}</span>
             <button
               type="button"
-              className="grid size-8 place-items-center rounded-lg text-xs text-red-400 transition hover:bg-red-500 hover:text-white"
+              className="grid size-8 place-items-center rounded-lg text-xs text-red-600 transition hover:bg-red-500 hover:text-white"
               aria-label={`Remove ${line.name}`}
               disabled={busy}
               onClick={() => dispatch({ type: 'removeLine', key: line.key })}
