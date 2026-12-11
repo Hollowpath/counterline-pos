@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import type { Page, TestInfo } from '@playwright/test'
+import { expect, type Page, type TestInfo } from '@playwright/test'
 
 /**
  * Lets a rendered state come to rest before it is scanned: fonts loaded, no "Loading…" left, every
@@ -19,8 +19,10 @@ export async function settle(page: Page) {
 
 /**
  * Scans the whole page with every axe rule at its defaults (no exclusions, no rule turned off) and
- * attaches what it found to the test, and so to the Playwright report. First pass: findings are
- * reported, never failed on; the test's own behaviour assertions are what block.
+ * attaches what it found to the test, and so to the Playwright report, then fails the test if axe
+ * reported any violation. The attachments come first, so a failing run still carries its evidence.
+ * Only `violations` block: axe's `incomplete` results (things it cannot decide on its own, such as
+ * text over a gradient) are attached for manual review and never fail the run.
  */
 export async function scanForAccessibility(page: Page, testInfo: TestInfo, screen: string) {
   await settle(page)
@@ -31,11 +33,20 @@ export async function scanForAccessibility(page: Page, testInfo: TestInfo, scree
     lines.push('', `[${violation.impact ?? 'n/a'}] ${violation.id}: ${violation.help} (${violation.nodes.length} element(s))`)
     for (const node of violation.nodes) lines.push(`  - ${node.target.join(' >> ')}`)
   }
+  if (results.incomplete.length > 0) {
+    lines.push('', 'Needs manual review (not failures):')
+    for (const item of results.incomplete) lines.push(`  - ${item.id}: ${item.nodes.length} element(s)`)
+  }
   const slug = screen.toLowerCase().replace(/[^a-z0-9]+/g, '-')
   await testInfo.attach(`axe-${slug}-summary`, { body: lines.join('\n'), contentType: 'text/plain' })
   await testInfo.attach(`axe-${slug}-results`, {
     body: JSON.stringify({ screen, url: results.url, violations: results.violations, incomplete: results.incomplete }, null, 2),
     contentType: 'application/json',
   })
+
+  const violations = results.violations.map(
+    (violation) => `${violation.id} [${violation.impact ?? 'n/a'}]: ${violation.nodes.map((node) => node.target.join(' >> ')).join(' | ')}`,
+  )
+  expect(violations, `axe violations on "${screen}" (summary and full JSON are attached to this test)`).toEqual([])
   return results
 }
