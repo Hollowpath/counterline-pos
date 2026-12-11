@@ -169,15 +169,16 @@ export function RegisterScreen({ onOpenMenu }: { onOpenMenu: () => void }) {
   const summarised = status.status === 'success' ? (status.data.session ?? status.data.lastClosed) : null
 
   return (
-    <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto]">
-      <main className="relative flex overflow-y-auto bg-zinc-100">
+    // The screen's root is its main landmark, so the title in the bar below is inside it.
+    <main className="grid h-dvh grid-rows-[minmax(0,1fr)_auto]">
+      <div className="relative flex overflow-y-auto bg-zinc-100">
         {error && dialog === null && (
           <p className="absolute top-4 left-1/2 z-[1] -translate-x-1/2 rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-red-600 shadow-lg ring-1 ring-red-200" role="alert">
             {error}
           </p>
         )}
         {content}
-      </main>
+      </div>
 
       {dialog === 'summary' && summarised && (
         <Dialog title="Register summary" wide onClose={() => setDialog(null)} closeOnBackdrop>
@@ -234,9 +235,9 @@ export function RegisterScreen({ onOpenMenu }: { onOpenMenu: () => void }) {
       )}
 
       <AppBar label="Manage register" onOpenMenu={onOpenMenu}>
-        <p className={appBarTitle}>Manage Register</p>
+        <h1 className={appBarTitle}>Manage Register</h1>
       </AppBar>
-    </div>
+    </main>
   )
 }
 

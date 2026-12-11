@@ -127,7 +127,7 @@ export function ReportsScreen({ outletName, onOpenMenu, pathFor = reportPath, on
 
       {onOpenMenu && (
         <AppBar label="Reports" onOpenMenu={onOpenMenu}>
-          <p className={appBarTitle}>Reports</p>
+          <h1 className={appBarTitle}>Reports</h1>
         </AppBar>
       )}
     </div>

@@ -229,6 +229,34 @@ describe('session', () => {
     expect(authorizationOf(calls.find((call) => call.key === 'GET /api/v1/auth/me')!.init)).toBe('Bearer jwt-stored')
   })
 
+  it('keeps exactly one main landmark and one page heading on whichever screen is open, menu open or not', async () => {
+    storeSession('jwt-stored')
+    stubApi({ ...baseRoutes, 'GET /api/v1/auth/me': () => json(cashier) })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('button', { name: /popcorn pouch/i })
+
+    const expectOneOf = (heading: string) => {
+      expect(screen.getAllByRole('main')).toHaveLength(1)
+      expect(screen.getAllByRole('heading', { level: 1 }).map((node) => node.textContent)).toEqual([heading])
+    }
+    let current = 'Point of Sale'
+    expectOneOf(current)
+
+    // Each menu entry opens the screen of the same name, whose title is its page heading.
+    for (const next of ['Past Orders', 'Manage Register', 'Reports', 'Customer Display', 'Point of Sale']) {
+      await user.click(await screen.findByRole('button', { name: 'Open menu' }))
+      // The menu is open over the screen: still the same one main and one heading.
+      const menu = screen.getByRole('navigation', { name: 'Main menu' })
+      expectOneOf(current)
+      await user.click(within(menu).getByRole('button', { name: next }))
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument())
+      await screen.findByRole('heading', { level: 1, name: next })
+      expectOneOf(next)
+      current = next
+    }
+  })
+
   it('returns to the PIN screen with a notice when the server rejects the session', async () => {
     storeSession('jwt-revoked')
     stubApi({

@@ -87,7 +87,7 @@ export function CustomerDisplayScreen({ displayId, onDisplayChange, onOpenMenu }
         <span className="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-indigo-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/30" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="size-6"><path strokeLinecap="round" strokeLinejoin="round" d="M9 17.25v1.007a3 3 0 0 1-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0 1 15 18.257V17.25m6-12V15a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V5.25m18 0A2.25 2.25 0 0 0 18.75 3H5.25A2.25 2.25 0 0 0 3 5.25m18 0V12a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 12V5.25" /></svg>
         </span>
-        <h2 className="text-2xl font-bold tracking-tight text-zinc-900">Customer Display</h2>
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Customer Display</h1>
         {displayId === null ? (
           <>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void setUp()}>

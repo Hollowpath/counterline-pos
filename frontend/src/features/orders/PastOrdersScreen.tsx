@@ -110,7 +110,7 @@ export function PastOrdersScreen({ staff, onOpenMenu, onEditOrder, onOrderVoided
       </section>
 
       <AppBar label="Past orders" onOpenMenu={onOpenMenu}>
-        <p className={appBarTitle}>Past Orders</p>
+        <h1 className={appBarTitle}>Past Orders</h1>
       </AppBar>
     </div>
   )

@@ -210,13 +210,20 @@ export function SellScreen({
 
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)_320px] grid-rows-[minmax(0,1fr)_auto] max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_minmax(0,40dvh)_auto]">
-      <section
-        className={`overflow-y-auto bg-zinc-100 p-5 transition-opacity max-md:px-3 max-md:py-3 ${salesBlocked ? 'opacity-40 grayscale' : ''}`}
-        aria-label="Products"
-        inert={salesBlocked}
-      >
-        {catalog}
-      </section>
+      {/*
+        The main landmark is the product pane alone: the cart beside it is a complementary landmark and may not sit
+        inside one. `contents` keeps the pane a direct grid cell, and the heading stays outside the (possibly inert) pane.
+      */}
+      <main className="contents">
+        <h1 className="sr-only">Point of Sale</h1>
+        <section
+          className={`overflow-y-auto bg-zinc-100 p-5 transition-opacity max-md:px-3 max-md:py-3 ${salesBlocked ? 'opacity-40 grayscale' : ''}`}
+          aria-label="Products"
+          inert={salesBlocked}
+        >
+          {catalog}
+        </section>
+      </main>
 
       <CartPanel
         cart={cart}
