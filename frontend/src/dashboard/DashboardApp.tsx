@@ -123,7 +123,7 @@ function DashboardShell({ session, onLogOut }: { session: DashboardSession; onLo
           </span>
           <p className="flex flex-col text-sm font-semibold text-zinc-100">
             Counterline
-            <span className="text-[0.7rem] font-semibold tracking-widest text-zinc-500 uppercase">Dashboard</span>
+            <span className="text-[0.7rem] font-semibold tracking-widest text-zinc-400 uppercase">Dashboard</span>
           </p>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-2">
@@ -132,7 +132,7 @@ function DashboardShell({ session, onLogOut }: { session: DashboardSession; onLo
             if (entries.length === 0) return null
             return (
               <div key={group}>
-                <p className="px-3 pb-1.5 text-[0.7rem] font-semibold tracking-widest text-zinc-500 uppercase">{group}</p>
+                <p className="px-3 pb-1.5 text-[0.7rem] font-semibold tracking-widest text-zinc-400 uppercase">{group}</p>
                 <ul className="flex list-none flex-col gap-1">
                   {entries.map((entry) => (
                     <li key={entry.page}>
