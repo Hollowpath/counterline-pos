@@ -9,8 +9,10 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   forbidOnly: !!process.env.CI,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'line',
+  // One worker everywhere: the till and accessibility specs share the sample outlet's single seeded till.
+  workers: 1,
+  // The HTML report carries the accessibility scans' findings (e2e/axe.ts) as attachments.
+  reporter: [['line'], ['html', { open: 'never' }]],
   timeout: 60_000,
   expect: { timeout: 10_000 },
   use: {
