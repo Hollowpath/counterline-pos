@@ -80,8 +80,9 @@ export function AppShell({ staff, outlet, welcome, onLogOff }: AppShellProps) {
           onSaleComplete={onLogOff}
         />
       </div>
+      {/* Each screen but the point of sale and the register (which place their own) is the page's one main landmark. */}
       {screen === 'orders' && (
-        <div className="animate-fade-in">
+        <main className="animate-fade-in">
         <PastOrdersScreen
           staff={staff}
           onOpenMenu={openMenu}
@@ -95,14 +96,14 @@ export function AppShell({ staff, outlet, welcome, onLogOff }: AppShellProps) {
             refreshRegister()
           }}
         />
-        </div>
+        </main>
       )}
       {screen === 'register' && <div className="animate-fade-in"><RegisterScreen onOpenMenu={openMenu} /></div>}
-      {screen === 'reports' && <div className="animate-fade-in"><ReportsScreen outletName={outlet.name} onOpenMenu={openMenu} /></div>}
+      {screen === 'reports' && <main className="animate-fade-in"><ReportsScreen outletName={outlet.name} onOpenMenu={openMenu} /></main>}
       {screen === 'display' && (
-        <div className="animate-fade-in">
+        <main className="animate-fade-in">
           <CustomerDisplayScreen displayId={displayId} onDisplayChange={setDisplayId} onOpenMenu={openMenu} />
-        </div>
+        </main>
       )}
 
       {menuOpen && (
