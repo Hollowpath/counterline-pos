@@ -1,6 +1,7 @@
 package com.counterline.pos.dashboard;
 
 import com.counterline.pos.auth.DashboardUser;
+import com.counterline.pos.common.BadRequestException;
 import com.counterline.pos.dashboard.DashboardService.LiveSales;
 import com.counterline.pos.dashboard.SalesOverviewService.Overview;
 import com.counterline.pos.outlet.OutletService.HistoricOutlet;
@@ -49,12 +50,20 @@ class DashboardController {
     }
 
     @Operation(summary = "Sales over a period, for the charts",
-            description = "From `from` to `to` (inclusive; the last 7 days by default), across the outlets this user "
-                    + "can see or just `outletId`, with the period before for comparison.")
+            description = "From `from` to `to` (inclusive; the last 7 days by default), or a relative `period` "
+                    + "(today, yesterday, 7d, 30d or month) counted from today in the business time zone; not both. "
+                    + "Across the outlets this user can see or just `outletId`, with the period before for comparison.")
     @GetMapping("/overview")
     Overview overview(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                      @RequestParam(required = false) String period,
                       @RequestParam(required = false) Long outletId, @AuthenticationPrincipal Jwt jwt) {
+        if (period != null) {
+            if (from != null || to != null) {
+                throw new BadRequestException("Give either a period or dates, not both");
+            }
+            return overview.overview(DashboardUser.of(jwt), RelativePeriod.of(period), outletId);
+        }
         return overview.overview(DashboardUser.of(jwt), from, to, outletId);
     }
 

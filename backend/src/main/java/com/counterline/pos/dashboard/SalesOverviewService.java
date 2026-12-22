@@ -92,10 +92,18 @@ public class SalesOverviewService {
                            List<GivenTotal> promotions, List<GivenTotal> discounts, Instant generatedAt) {
     }
 
+    /**
+     * The period named, as of today in the business time zone. Resolved here so that it does not
+     * depend on the date or zone of whoever is looking.
+     */
+    public Overview overview(DashboardUser user, RelativePeriod period, Long outletId) {
+        LocalDate today = LocalDate.now(clock.withZone(outletSettings.timeZone()));
+        return overview(user, period.from(today), period.to(today), outletId);
+    }
+
     public Overview overview(DashboardUser user, LocalDate from, LocalDate to, Long outletId) {
         ZoneId zone = outletSettings.timeZone();
-        LocalDate today = LocalDate.now(clock.withZone(zone));
-        LocalDate end = to != null ? to : today;
+        LocalDate end = to != null ? to : LocalDate.now(clock.withZone(zone));
         LocalDate start = from != null ? from : end.minusDays(6);
         if (start.isAfter(end)) {
             throw new BadRequestException("The period starts after it ends");

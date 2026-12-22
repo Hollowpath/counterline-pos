@@ -1,6 +1,6 @@
 import { scanForAccessibility } from './axe'
 import { expect, test } from './fixtures'
-import { signInToDashboard, startTill } from './helpers'
+import { BUSINESS_TIME_ZONE, OUTLET, signInToDashboard, startTill } from './helpers'
 import type { Page } from '@playwright/test'
 
 // Accessibility scans of three rendered states of the packaged app. Each scan attaches its findings to
@@ -51,26 +51,91 @@ test('accessibility: the payment dialog after submitting Visa with an empty Refe
   await scanForAccessibility(page, testInfo, 'Payment dialog, Visa with empty Reference')
 })
 
-test('accessibility: the Head Office overview with sales in it', async ({ page, browser, baseURL }, testInfo) => {
-  // Put a sale on the books, so the overview has figures to show, with the till as the other tests do.
-  await startTill(page, browser, baseURL)
-  const sale = await fillCart(page)
-  await sale.getByRole('button', { name: 'Pay', exact: true }).click()
-  await page.getByRole('button', { name: 'Cash', exact: true }).click()
-  await page.getByRole('button', { name: 'Confirm payment' }).click()
-  await expect(page.getByRole('dialog', { name: 'Sale complete' })).toBeVisible()
+/** Sen as the dashboard shows it (formatRM in src/lib/money.ts). */
+const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`
 
-  const office = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 } })
+/** The calendar date in `zone` at this moment, as YYYY-MM-DD. */
+const dateIn = (zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date())
+
+/** A browser time zone whose calendar date is not the business's at this moment: one of these two always is. */
+const zoneOnAnotherDate = () => (dateIn('Etc/GMT+12') === dateIn(BUSINESS_TIME_ZONE) ? 'Pacific/Kiritimati' : 'Etc/GMT+12')
+
+/**
+ * Selects the outlet and then the period in Overview, checks that the screen shows what the server
+ * answered for that selection, and returns it. Call it with another period selected.
+ */
+async function figuresFor(dashboard: Page, period: 'Today' | 'Yesterday') {
+  const overview = dashboard.getByRole('region', { name: 'Sales overview' })
+  await overview.getByRole('combobox', { name: 'Outlet' }).selectOption({ label: OUTLET.name })
+  const answered = dashboard.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/dashboard/overview' && url.searchParams.has('outletId')
+      && url.searchParams.get('period') === period.toLowerCase()
+  })
+  await overview.getByRole('tab', { name: period }).click()
+  const response = await answered
+  expect(response.ok(), `Overview request: HTTP ${response.status()}`).toBe(true)
+  const { from, current } = (await response.json()) as { from: string; current: { orders: number; netSales: number } }
+  const figures = { day: from, orders: current.orders, netSen: Math.round(current.netSales * 100) }
+
+  // The heading takes its date from the answer, so this also says the new figures are the ones up.
+  const date = new Date(`${from}T00:00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })
+  await expect(overview.getByText(`${date} · ${OUTLET.name}`)).toBeVisible()
+  await expect(headline(dashboard, 'Orders')).toHaveText(String(figures.orders))
+  await expect(headline(dashboard, 'Net sales')).toHaveText(rm(figures.netSen))
+  return figures
+}
+
+/** The headline value under a figure's label (the comparison note beneath it left out). */
+function headline(dashboard: Page, label: string) {
+  return dashboard.getByRole('region', { name: 'Sales overview' }).locator(`dt:text-is("${label}") + dd > span:first-child`)
+}
+
+test('accessibility: the Head Office overview with sales in it', async ({ page, browser, baseURL }, testInfo) => {
+  await startTill(page, browser, baseURL)
+
+  // Head office looks from somewhere the calendar date differs: Today must still be the business's.
+  const browserZone = zoneOnAnotherDate()
+  const office = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 }, timezoneId: browserZone })
   try {
     const dashboard = await office.newPage()
     await signInToDashboard(dashboard)
+
+    // What Today already holds for the outlet: earlier runs may have sold on this database.
+    const dateBefore = dateIn(BUSINESS_TIME_ZONE)
+    const before = await figuresFor(dashboard, 'Today')
+    // The business date (either one, should midnight pass during the request). The browser's was another
+    // when its zone was picked; it is not compared again, since either date may have turned over since.
+    expect([dateBefore, dateIn(BUSINESS_TIME_ZONE)]).toContain(before.day)
+
+    // The cashier takes RM16.00 in cash.
+    const sale = await fillCart(page)
+    await sale.getByRole('button', { name: 'Pay', exact: true }).click()
+    await page.getByRole('button', { name: 'Cash', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirm payment' }).click()
+    await expect(page.getByRole('dialog', { name: 'Sale complete' }).getByText('RM16.00 paid')).toBeVisible()
+
+    // Head office comes back to the Overview as it first opens: seven days, all outlets.
+    await dashboard.reload()
     const overview = dashboard.getByRole('region', { name: 'Sales overview' })
-    await expect(overview).toBeVisible()
-    // Populated: the day's payments and top items are listed, not the empty-state texts.
-    await expect(overview.getByText('No payments yet.')).toHaveCount(0)
+    // Populated: top items and payments are listed, not the empty-state texts.
     await expect(overview.getByText(/\d+ sold/).first()).toBeVisible()
+    await expect(overview.getByText('No payments yet.')).toHaveCount(0)
 
     await scanForAccessibility(dashboard, testInfo, 'Head Office Overview')
+
+    const after = await figuresFor(dashboard, 'Today')
+    let { orders, netSen } = after
+    if (after.day !== before.day) {
+      // Midnight passed in the business zone. The day the baseline was read on is now Yesterday, and
+      // the sale is in it or in the new Today: what was added is the two together, less the baseline.
+      const yesterday = await figuresFor(dashboard, 'Yesterday')
+      expect(yesterday.day).toBe(before.day)
+      orders += yesterday.orders
+      netSen += yesterday.netSen
+    }
+    expect(orders - before.orders, 'orders added').toBe(1)
+    expect(netSen - before.netSen, 'net sales added, in sen').toBe(1600)
   } finally {
     await office.close()
   }

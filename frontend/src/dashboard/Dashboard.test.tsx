@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAuthToken } from '../api/http'
@@ -52,7 +52,7 @@ const overview = (forOutlets: typeof outlets): SalesOverview => ({
 })
 
 function stubApi({ emptyCatalogue = false, closedOutletInHistory = false, onlyClosedOutlet = false, changedElsewhere = false, folderChangedElsewhere = false, folderCollision = false, itemCollision = false,
-  orderRefusal = null as null | 'stale' | 'incomplete' } = {}) {
+  orderRefusal = null as null | 'stale' | 'incomplete', overviewDates = undefined as undefined | { from: string; to: string } } = {}) {
   // Head office's history also has the outlet closed since; live status and a manager's view do not.
   // The closed one first, as a list by name can have it: the screens must not open on it just for that.
   const historyOutlets = onlyClosedOutlet ? [closedOutlet] : closedOutletInHistory ? [closedOutlet, ...outlets] : outlets
@@ -92,7 +92,8 @@ function stubApi({ emptyCatalogue = false, closedOutletInHistory = false, onlyCl
       case 'GET /api/v1/dashboard/live':
         return json(live(manager ? [outlets[1]] : outlets))
       case 'GET /api/v1/dashboard/overview':
-        return json(overview(manager ? [outlets[1]] : historyOutlets))
+        calls[calls.length - 1].body = url.search
+        return json({ ...overview(manager ? [outlets[1]] : historyOutlets), ...overviewDates })
       case 'GET /api/v1/dashboard/outlets':
         return json(manager ? [outlets[1]] : url.searchParams.get('includeClosed') === 'true' ? historyOutlets : outlets)
       case 'GET /api/v1/dashboard/catalog/items':
@@ -207,7 +208,11 @@ const logInAsHeadOffice = (user: UserEvent) => logIn(user, 'admin@counterline.te
 const nav = () => within(screen.getByRole('navigation', { name: 'Dashboard' }))
 
 beforeEach(() => sessionStorage.clear())
-afterEach(() => setAuthToken(null))
+afterEach(() => {
+  setAuthToken(null)
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 describe('back-office dashboard', () => {
   it('head office logs in with email and password, sees the charts, and every outlet live', async () => {
@@ -253,6 +258,41 @@ describe('back-office dashboard', () => {
     expect(bukitBintang).toHaveTextContent('R10 1× WSP Caramel')
     expect(nav().getByRole('button', { name: 'Items & Prices' })).toBeInTheDocument()
     expect(nav().getByText('Head office · all outlets')).toBeInTheDocument()
+  })
+
+  it('leaves the dates of a period to the server, where the browser’s date is a day behind the business date', async () => {
+    // 07:59 on 21 December in Kuala Lumpur, seen from a browser in UTC, where it is still the 20th.
+    vi.stubEnv('TZ', 'UTC')
+    vi.setSystemTime(new Date('2026-12-20T23:59:45Z'))
+    expect(new Date().getDate()).toBe(20)
+    const calls = stubApi({ overviewDates: { from: '2026-12-21', to: '2026-12-21' } })
+    const user = userEvent.setup()
+    await logInAsHeadOffice(user)
+    const sales = await screen.findByRole('region', { name: 'Sales overview' })
+
+    for (const [tab, period] of [['Today', 'today'], ['Yesterday', 'yesterday'], ['7 days', '7d'], ['30 days', '30d'], ['This month', 'month']]) {
+      await user.click(within(sales).getByRole('tab', { name: tab }))
+      await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/v1/dashboard/overview').at(-1)!.body).toBe(`?period=${period}`))
+    }
+    // The heading shows the dates the server answered with.
+    await user.click(within(sales).getByRole('tab', { name: 'Today' }))
+    expect(await within(sales).findByText('21 Dec · All outlets')).toBeInTheDocument()
+  })
+
+  it('names the period in the heading until the server has answered for it', async () => {
+    stubApi()
+    const answered = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).includes('period=today') ? new Promise<Response>(() => {}) : answered(input, init))
+    const user = userEvent.setup()
+    await logInAsHeadOffice(user)
+    const sales = await screen.findByRole('region', { name: 'Sales overview' })
+    expect(await within(sales).findByText('7 Oct – 13 Oct · All outlets')).toBeInTheDocument()
+
+    await user.click(within(sales).getByRole('tab', { name: 'Today' }))
+
+    expect(within(sales).getByText('Today · All outlets')).toBeInTheDocument()
+    expect(within(sales).queryByText('7 Oct – 13 Oct · All outlets')).not.toBeInTheDocument()
   })
 
   it('logging off ends the session on the server too, with the token it was using, and then shows the login', async () => {

@@ -5,6 +5,8 @@ export const HEAD_OFFICE = { email: 'admin@counterline.test', password: 'counter
 export const OUTLET = { code: 'O1', name: 'Counterline Bukit Bintang' }
 export const MANAGER_PIN = '999999'
 export const CASHIER_PIN = '111111'
+/** The business time zone of the app under test (pos.outlet.time-zone): its default, unless the app was started with another. */
+export const BUSINESS_TIME_ZONE = process.env.E2E_BUSINESS_TIME_ZONE ?? 'Asia/Kuala_Lumpur'
 
 /**
  * Records every Content-Security-Policy violation in any page of `context`, from a listener

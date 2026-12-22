@@ -201,14 +201,17 @@ export interface SalesOverview {
   generatedAt: string
 }
 
+export type OverviewPeriod = 'today' | 'yesterday' | '7d' | '30d' | 'month'
+
 export const dashboardPaths = {
   login: '/api/v1/dashboard/auth/login',
   outlets: '/api/v1/dashboard/outlets',
   /** Every outlet, closed ones too (marked `closed`): for reports and charts over a period. */
   outletsWithClosed: '/api/v1/dashboard/outlets?includeClosed=true',
   live: '/api/v1/dashboard/live',
-  overview: (from: string, to: string, outletId: number | null) =>
-    `/api/v1/dashboard/overview?${new URLSearchParams({ from, to, ...(outletId === null ? {} : { outletId: String(outletId) }) })}`,
+  /** The server turns the period into dates, in the business time zone. */
+  overview: (period: OverviewPeriod, outletId: number | null) =>
+    `/api/v1/dashboard/overview?${new URLSearchParams({ period, ...(outletId === null ? {} : { outletId: String(outletId) }) })}`,
   report: (outletId: number, name: string, from: string, to: string) =>
     `/api/v1/dashboard/outlets/${outletId}/reports/${name}?${new URLSearchParams({ from, to })}`,
   closeShift: (outletId: number, staffId: number) => `/api/v1/dashboard/outlets/${outletId}/timecards/${staffId}/close`,
