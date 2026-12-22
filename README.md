@@ -1,6 +1,6 @@
 # Counterline POS
 
-[![CI](https://github.com/Hollowpath/counterline-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/Hollowpath/counterline-pos/actions/workflows/ci.yml) [![CodeQL](https://github.com/Hollowpath/counterline-pos/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/Hollowpath/counterline-pos/actions/workflows/github-code-scanning/codeql) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Hollowpath/badge.svg)](https://hub.xerj.org/contributors/Hollowpath)
+[![Latest release](https://img.shields.io/github/v/release/Hollowpath/counterline-pos)](https://github.com/Hollowpath/counterline-pos/releases/latest) [![CI](https://github.com/Hollowpath/counterline-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/Hollowpath/counterline-pos/actions/workflows/ci.yml) [![CodeQL](https://github.com/Hollowpath/counterline-pos/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/Hollowpath/counterline-pos/actions/workflows/github-code-scanning/codeql) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Hollowpath/badge.svg)](https://hub.xerj.org/contributors/Hollowpath)
 
 A multi-outlet retail point-of-sale system built with Spring Boot, PostgreSQL, React and TypeScript. One API serves three web apps: a tablet **POS** for the till, a customer-facing **display**, and a back-office **dashboard** for head office and managers.
 
@@ -68,6 +68,15 @@ The reasoning and the trade-offs are in [docs/architecture.md](docs/architecture
 | [AWS, 3 December 2026](docs/deployment-verification-2026-12-03.md), commit `2f493c8` | A second temporary deployment: first-run bootstrap and one manual till-to-dashboard check, then destroyed | One order; no payment provider was contacted. Later changes are in no recorded deployment |
 
 ## Stack
+
+[![Java 21](https://img.shields.io/badge/Java-21-437291?logo=openjdk&logoColor=white)](backend/pom.xml)
+[![Spring Boot 4](https://img.shields.io/badge/Spring_Boot-4-6db33f?logo=springboot&logoColor=white)](backend/pom.xml)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169e1?logo=postgresql&logoColor=white)](docker-compose.yml)
+[![React 19](https://img.shields.io/badge/React-19-20232a?logo=react&logoColor=61dafb)](frontend/package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](frontend/tsconfig.json)
+[![Docker](https://img.shields.io/badge/Docker-2496ed?logo=docker&logoColor=white)](Dockerfile)
+[![AWS CDK](https://img.shields.io/badge/AWS_CDK-ff9900)](infrastructure/README.md)
+[![Playwright](https://img.shields.io/badge/Playwright-2ead33)](frontend/e2e)
 
 | Layer | Technology |
 | --- | --- |
