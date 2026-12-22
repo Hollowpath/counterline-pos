@@ -168,8 +168,10 @@ jobs:
           cache-from: type=gha,scope=maven-dist
           cache-to: type=gha,scope=maven-dist,mode=max,ignore-error=true
 
-      # No cache is imported or exported here, so every other layer is built afresh on each run, including
-      # the runtime stage's OS security updates. Maven comes from the step above, in the same builder.
+      # Imports the same cache: after a cache hit the step above has not pulled the layers into the builder,
+      # and without this the download would run again here. The cache holds only the maven-dist stage and
+      # nothing is exported, so every other layer is built afresh, including the runtime stage's OS security
+      # updates. A reused step still logs the cached layers being pulled and extracted.
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
@@ -180,6 +182,7 @@ jobs:
           load: true
           provenance: false
           tags: counterline-pos:local
+          cache-from: type=gha,scope=maven-dist
 
       # Installs the same Trivy release the action used to install itself (v0.70.0), but separately, so a failed download
       # is visible and retried. The release tarball is pinned by SHA-256 (the value in the release's own checksums file
