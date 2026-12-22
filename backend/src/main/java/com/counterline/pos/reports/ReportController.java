@@ -1,6 +1,7 @@
 package com.counterline.pos.reports;
 
 import com.counterline.pos.auth.Terminal;
+import com.counterline.pos.reports.ReportDtos.BusinessDate;
 import com.counterline.pos.reports.ReportDtos.CategorySales;
 import com.counterline.pos.reports.ReportDtos.Discounts;
 import com.counterline.pos.reports.ReportDtos.HourlySales;
@@ -35,6 +36,12 @@ class ReportController {
 
     ReportController(ReportService reports) {
         this.reports = reports;
+    }
+
+    @Operation(summary = "Today's date in the business time zone, which the report screen opens on")
+    @GetMapping("/business-date")
+    BusinessDate businessDate() {
+        return reports.businessDate();
     }
 
     @Operation(summary = "Gross sales, refunds, net sales and totals per payment method")

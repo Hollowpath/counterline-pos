@@ -1,5 +1,6 @@
 package com.counterline.pos.reports;
 
+import com.counterline.pos.common.PostgresTimeZones;
 import com.counterline.pos.reports.ReportDtos.HourTotal;
 import com.counterline.pos.reports.ReportDtos.ItemTotal;
 import com.counterline.pos.reports.ReportDtos.ModifierTotal;
@@ -110,7 +111,7 @@ class ReportQueries {
                 ) AS by_hour
                 GROUP BY hour
                 ORDER BY hour
-                """.formatted(CLOSED_IN_RANGE, REFUNDED_IN_RANGE), range(outletId, start, end).addValue("zone", zone.getId()),
+                """.formatted(CLOSED_IN_RANGE, REFUNDED_IN_RANGE), range(outletId, start, end).addValue("zone", PostgresTimeZones.name(zone)),
                 (rs, i) -> {
                     BigDecimal sales = rs.getBigDecimal("sales");
                     BigDecimal refunds = rs.getBigDecimal("refunds");

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addDays, localDateTimeIn, todayIso } from '../../lib/dates'
 import { ReportsScreen } from './ReportsScreen'
 
@@ -8,10 +8,19 @@ function json(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-function fakeApi({ timecardsTooMany = false, timeZone = undefined as string | undefined } = {}) {
+/** The business date the fake server answers with: never the browser's own. */
+const BUSINESS_DATE = '2026-10-13'
+
+function fakeApi({ timecardsTooMany = false, timeZone = undefined as string | undefined, businessDateFailures = 0,
+  businessDate = (): string => BUSINESS_DATE } = {}) {
   const urls: URL[] = []
+  let failures = businessDateFailures
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://pos.test')
+    if (url.pathname === '/api/v1/reports/business-date') {
+      if (failures-- > 0) throw new TypeError('Failed to fetch')
+      return json({ date: businessDate() })
+    }
     urls.push(url)
     const range = { from: url.searchParams.get('from'), to: url.searchParams.get('to') }
     switch (url.pathname) {
@@ -88,7 +97,7 @@ describe('ReportsScreen', () => {
       /Retail\s*2\s*Totals\s*RM45.00\s*Pax Count\s*2\s*Per Pax Average\s*RM22.50/,
     )
     expect(Object.fromEntries(urls.find((url) => url.pathname.endsWith('sales-summary'))!.searchParams))
-      .toEqual({ from: todayIso(), to: todayIso() })
+      .toEqual({ from: BUSINESS_DATE, to: BUSINESS_DATE })
   })
 
   it('prints with the outlet, the period and when it was generated', async () => {
@@ -245,12 +254,91 @@ describe('ReportsScreen', () => {
     const user = userEvent.setup()
     render(<ReportsScreen outletName="Counterline Bukit Bintang" onOpenMenu={() => {}} />)
 
+    await screen.findByText(/^Generated on /)
     await user.click(screen.getByRole('button', { name: 'Previous period' }))
-    const yesterday = addDays(todayIso(), -1)
+    const yesterday = addDays(BUSINESS_DATE, -1)
     expect(Object.fromEntries(urls.at(-1)!.searchParams)).toEqual({ from: yesterday, to: yesterday })
+    await user.click(screen.getByRole('button', { name: 'Next period' }))
+    expect(Object.fromEntries(urls.at(-1)!.searchParams)).toEqual({ from: BUSINESS_DATE, to: BUSINESS_DATE })
+    await user.click(screen.getByRole('button', { name: 'Previous period' }))
 
     await user.click(screen.getByRole('button', { name: 'Item Sales' }))
     expect(await screen.findByText('2 Pouch Cheese')).toBeInTheDocument()
     expect(urls.at(-1)!.pathname).toBe('/api/v1/reports/item-sales')
+  })
+
+  describe('the date it opens on', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    })
+
+    const range = (url: URL) => Object.fromEntries(url.searchParams)
+
+    it('is the business date, not the browser’s, when the two differ', async () => {
+      // 07:59 on the 13th in Kuala Lumpur; a UTC browser still says the 12th.
+      vi.stubEnv('TZ', 'UTC')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-10-12T23:59:00Z'))
+      expect(todayIso()).toBe('2026-10-12')
+      const urls = fakeApi()
+      render(<ReportsScreen outletName="Counterline Bukit Bintang" onOpenMenu={() => {}} />)
+
+      expect(await screen.findByText(/^Generated on /)).toBeInTheDocument()
+      expect(urls.map(range)).toEqual([{ from: '2026-10-13', to: '2026-10-13' }])
+      expect(screen.getByLabelText('From')).toHaveValue('2026-10-13')
+      expect(screen.getByLabelText('To')).toHaveValue('2026-10-13')
+    })
+
+    it('shows no date and no figures until the server has said it', () => {
+      const urls = fakeApi()
+      render(<ReportsScreen outletName="Counterline Bukit Bintang" onOpenMenu={() => {}} />)
+
+      expect(screen.getByRole('status')).toHaveTextContent('Loading')
+      expect(screen.getByLabelText('From')).toHaveValue('')
+      expect(screen.getByLabelText('From')).toBeDisabled()
+      for (const name of ['Previous period', 'Next period', 'Print']) {
+        expect(screen.getByRole('button', { name })).toBeDisabled()
+      }
+      expect(urls).toEqual([])
+    })
+
+    it('says when the date could not be had, asks for no figures, and can be retried', async () => {
+      const urls = fakeApi({ businessDateFailures: 1 })
+      const user = userEvent.setup()
+      render(<ReportsScreen outletName="Counterline Bukit Bintang" onOpenMenu={() => {}} />)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch')
+      expect(screen.getByLabelText('From')).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled()
+      expect(urls).toEqual([])
+
+      await user.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(await screen.findByText('Net Sales')).toBeInTheDocument()
+      expect(urls.map(range)).toEqual([{ from: BUSINESS_DATE, to: BUSINESS_DATE }])
+    })
+
+    it('stays as shown past midnight and keeps a typed date; opened again it takes the new day', async () => {
+      let today = BUSINESS_DATE
+      const urls = fakeApi({ businessDate: () => today })
+      const user = userEvent.setup()
+      const first = render(<ReportsScreen outletName="Counterline Bukit Bintang" onOpenMenu={() => {}} />)
+      await screen.findByText(/^Generated on /)
+
+      today = '2026-10-14'
+      await user.click(screen.getByRole('button', { name: 'Item Sales' }))
+      expect(await screen.findByText('2 Pouch Cheese')).toBeInTheDocument()
+      expect(range(urls.at(-1)!)).toEqual({ from: BUSINESS_DATE, to: BUSINESS_DATE })
+
+      fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-01' } })
+      await user.click(screen.getByRole('button', { name: 'Hourly Sales' }))
+      expect(await screen.findByTestId('hourly-total')).toBeInTheDocument()
+      expect(range(urls.at(-1)!)).toEqual({ from: '2026-10-01', to: BUSINESS_DATE })
+
+      first.unmount()
+      render(<ReportsScreen outletName="Counterline Bukit Bintang" onOpenMenu={() => {}} />)
+      await screen.findByText(/^Generated on /)
+      expect(range(urls.at(-1)!)).toEqual({ from: today, to: today })
+    })
   })
 })

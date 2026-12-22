@@ -209,6 +209,7 @@ export const dashboardPaths = {
   /** Every outlet, closed ones too (marked `closed`): for reports and charts over a period. */
   outletsWithClosed: '/api/v1/dashboard/outlets?includeClosed=true',
   live: '/api/v1/dashboard/live',
+  businessDate: '/api/v1/dashboard/business-date',
   /** The server turns the period into dates, in the business time zone. */
   overview: (period: OverviewPeriod, outletId: number | null) =>
     `/api/v1/dashboard/overview?${new URLSearchParams({ period, ...(outletId === null ? {} : { outletId: String(outletId) }) })}`,

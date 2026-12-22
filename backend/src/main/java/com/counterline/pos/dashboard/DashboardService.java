@@ -6,6 +6,7 @@ import com.counterline.pos.outlet.OutletProperties;
 import com.counterline.pos.outlet.OutletService;
 import com.counterline.pos.outlet.OutletService.HistoricOutlet;
 import com.counterline.pos.outlet.OutletService.OutletResponse;
+import com.counterline.pos.reports.ReportDtos.BusinessDate;
 import com.counterline.pos.reports.ReportDtos.SalesSummary;
 import com.counterline.pos.reports.ReportService;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -80,6 +81,11 @@ public class DashboardService {
         return new LiveSales(day, outlets.stream().mapToLong(OutletLive::orderCount).sum(),
                 outlets.stream().map(OutletLive::netSales).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add),
                 outlets, clock.instant());
+    }
+
+    /** Today in the business time zone, which the Reports page opens on. */
+    public BusinessDate businessDate() {
+        return reports.businessDate();
     }
 
     /** Any report for an outlet this user can see, by its name in the Reports list. */

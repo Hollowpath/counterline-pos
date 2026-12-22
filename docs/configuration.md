@@ -6,7 +6,7 @@ Environment variables and the one-time bootstrap of a fresh, non-local database.
 | ---------------------------------------------------- | ------------------------- | --------------------------------------------- |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`               | local Compose database    | Database connection                           |
 | `POS_SECURITY_PIN_PEPPER`, `POS_SECURITY_JWT_SECRET` | none (local profile only) | PIN hashing pepper and JWT signing key        |
-| `POS_OUTLET_TIME_ZONE`                               | `Asia/Kuala_Lumpur`       | The one business time zone shared by all outlets: report days, receipts, promotion dates, display posters, timecard corrections |
+| `POS_OUTLET_TIME_ZONE`                               | `Asia/Kuala_Lumpur`       | The one business time zone shared by all outlets: report days, receipts, promotion dates, display posters, timecard corrections. A region name (`Europe/London`) or a fixed offset (`+08:00`, `GMT+8`, `Z`), as Java's `ZoneId` reads it |
 | `POS_OUTLET_PHONE_COUNTRY_CODE`                      | `60`                      | Default country code for member phone numbers |
 | `POS_BOOTSTRAP_ENABLED`                              | `false`                   | One-time first-run set-up (below)             |
 

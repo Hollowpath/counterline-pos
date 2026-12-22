@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { useApi } from '../../api/useApi'
 import { AppBar } from '../../app/AppBar'
 import { LoadState } from '../../components/LoadState'
-import { addDays, daysBetween, formatDate, formatDateTime, todayIso } from '../../lib/dates'
+import { addDays, daysBetween, formatDate, formatDateTime } from '../../lib/dates'
 import { formatRM, formatSignedRM, toSen } from '../../lib/money'
 import { printScreen } from '../receipts/printReceipt'
 import { SalesSummaryView } from './SalesSummaryView'
 import { TimecardsView, type CloseShift } from './TimecardsView'
 import {
+  businessDatePath,
   reportPath,
+  type BusinessDate,
   type CategorySales,
   type DiscountsReport,
   type HourlySales,
@@ -48,24 +50,37 @@ interface ReportsScreenProps {
   onOpenMenu?: () => void
   /** Where a report comes from (default: the terminal's outlet). */
   pathFor?: (name: ReportName, from: string, to: string) => string
+  /** Where the business date the screen opens on comes from (default: the terminal's). */
+  todayPath?: string
   /** Dashboard only: lets an open shift be closed from the Timecards report. */
   onCloseShift?: CloseShift
 }
 
-export function ReportsScreen({ outletName, onOpenMenu, pathFor = reportPath, onCloseShift }: ReportsScreenProps) {
+export function ReportsScreen({ outletName, onOpenMenu, pathFor = reportPath, todayPath = businessDatePath, onCloseShift }: ReportsScreenProps) {
   const [report, setReport] = useState<ReportName>('sales-summary')
-  const [from, setFrom] = useState(todayIso)
-  const [to, setTo] = useState(todayIso)
+  // The screen opens on the business date, which the server says: the browser's can be another day's. It is asked for once,
+  // so a screen left open past midnight keeps its dates (and the figures being read or printed) until it is opened again.
+  const today = useApi<BusinessDate>(todayPath)
+  const [chosen, setChosen] = useState<{ from: string; to: string } | null>(null)
+  // Null until the server has answered: there are no dates, and so no figures, to show before then.
+  const range = chosen ?? (today.status === 'success' ? { from: today.data.date, to: today.data.date } : null)
   const label = REPORTS.find((entry) => entry.name === report)!.label
 
   /** ◀ / ▶ move the whole range by its own length, e.g. one day at a time. */
   function shift(direction: -1 | 1) {
-    const span = daysBetween(from, to)
-    setFrom(addDays(from, direction * span))
-    setTo(addDays(to, direction * span))
+    if (!range) return
+    const span = daysBetween(range.from, range.to)
+    setChosen({ from: addDays(range.from, direction * span), to: addDays(range.to, direction * span) })
   }
 
-  const period = from === to ? formatDate(`${from}T00:00:00`) : `${formatDate(`${from}T00:00:00`)} – ${formatDate(`${to}T00:00:00`)}`
+  /** A date typed or picked in one of the two fields; an emptied field leaves the range as it was. */
+  function choose(end: 'from' | 'to', date: string) {
+    if (range && date) setChosen({ ...range, [end]: date })
+  }
+
+  const period = range && (range.from === range.to
+    ? formatDate(`${range.from}T00:00:00`)
+    : `${formatDate(`${range.from}T00:00:00`)} – ${formatDate(`${range.to}T00:00:00`)}`)
 
   return (
     <div className={splitScreen.screen}>
@@ -88,27 +103,28 @@ export function ReportsScreen({ outletName, onOpenMenu, pathFor = reportPath, on
 
       <section className={splitScreen.detail} aria-label={label}>
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-linear-to-r from-indigo-600 to-violet-600 p-2 text-white shadow-lg shadow-indigo-600/25 print:hidden [&_input]:rounded-lg [&_input]:bg-white/15 [&_input]:px-2.5 [&_input]:py-2 [&_input]:text-sm [&_input]:font-medium [&_input]:text-white [&_input]:[color-scheme:dark] [&_input]:focus:ring-2 [&_input]:focus:ring-white/60 [&_input]:focus:outline-none">
-          <button type="button" className="grid size-9 place-items-center rounded-lg bg-white/15 text-lg text-white transition hover:bg-white/25" aria-label="Previous period" onClick={() => shift(-1)}>
+          <button type="button" className="grid size-9 place-items-center rounded-lg bg-white/15 text-lg text-white transition hover:bg-white/25 disabled:opacity-50" aria-label="Previous period" disabled={!range} onClick={() => shift(-1)}>
             ‹
           </button>
           <label>
             <span className="sr-only">From</span>
             <input
               type="date"
-              value={from}
-              max={to}
-              onChange={(event) => event.target.value && setFrom(event.target.value)}
+              value={range?.from ?? ''}
+              max={range?.to}
+              disabled={!range}
+              onChange={(event) => choose('from', event.target.value)}
             />
           </label>
           <span aria-hidden="true">–</span>
           <label>
             <span className="sr-only">To</span>
-            <input type="date" value={to} min={from} onChange={(event) => event.target.value && setTo(event.target.value)} />
+            <input type="date" value={range?.to ?? ''} min={range?.from} disabled={!range} onChange={(event) => choose('to', event.target.value)} />
           </label>
-          <button type="button" className="grid size-9 place-items-center rounded-lg bg-white/15 text-lg text-white transition hover:bg-white/25" aria-label="Next period" onClick={() => shift(1)}>
+          <button type="button" className="grid size-9 place-items-center rounded-lg bg-white/15 text-lg text-white transition hover:bg-white/25 disabled:opacity-50" aria-label="Next period" disabled={!range} onClick={() => shift(1)}>
             ›
           </button>
-          <button type="button" className="btn ml-auto py-2 text-indigo-700" onClick={printScreen}>
+          <button type="button" className="btn ml-auto py-2 text-indigo-700" disabled={!range} onClick={printScreen}>
             Print
           </button>
         </div>
@@ -121,7 +137,13 @@ export function ReportsScreen({ outletName, onOpenMenu, pathFor = reportPath, on
             <span>{period}</span>
           </header>
           <h2 className="mt-6 mb-3 text-2xl font-bold tracking-tight text-zinc-900 print:my-[0.4rem] print:border-x-0 print:border-t-0 print:border-b print:border-dashed print:border-black print:pb-[0.3rem] print:text-[12px]">{label}</h2>
-          <Report key={report} name={report} path={pathFor(report, from, to)} onCloseShift={onCloseShift} />
+          {range ? (
+            <Report key={report} name={report} path={pathFor(report, range.from, range.to)} onCloseShift={onCloseShift} />
+          ) : (
+            today.status !== 'success' && (
+              <LoadState status={today.status} message={today.status === 'error' ? today.message : undefined} onRetry={today.reload} />
+            )
+          )}
         </div>
       </section>
 

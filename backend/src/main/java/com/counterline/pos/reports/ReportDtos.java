@@ -109,6 +109,10 @@ public final class ReportDtos {
     public record ModifierTotal(String groupName, String optionName, long quantity, BigDecimal amount) {
     }
 
+    /** Today in the business time zone. */
+    public record BusinessDate(LocalDate date) {
+    }
+
     /**
      * {@code entries}: the clock events in the period. {@code openShifts}: everyone clocked in at the outlet now,
      * however long ago they clocked in (a shift left open stays listed until it is closed). {@code timeZone}: the

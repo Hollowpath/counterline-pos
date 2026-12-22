@@ -2,6 +2,7 @@ package com.counterline.pos.dashboard;
 
 import com.counterline.pos.auth.DashboardUser;
 import com.counterline.pos.common.BadRequestException;
+import com.counterline.pos.common.PostgresTimeZones;
 import com.counterline.pos.common.ResourceNotFoundException;
 import com.counterline.pos.outlet.OutletProperties;
 import com.counterline.pos.outlet.OutletService.HistoricOutlet;
@@ -333,7 +334,7 @@ public class SalesOverviewService {
                 .addValue("outlets", outletIds)
                 .addValue("start", Timestamp.from(startDay.atStartOfDay(zone).toInstant()))
                 .addValue("end", Timestamp.from(endDay.atStartOfDay(zone).toInstant()))
-                .addValue("zone", zone.getId());
+                .addValue("zone", PostgresTimeZones.name(zone));
     }
 
     private static BigDecimal money(BigDecimal amount) {

@@ -129,3 +129,10 @@ export type ReportName =
 
 export const reportPath = (name: ReportName, from: string, to: string) =>
   `/api/v1/reports/${name}?${new URLSearchParams({ from, to })}`
+
+/** Today in the business time zone, as the server has it. */
+export interface BusinessDate {
+  date: string
+}
+
+export const businessDatePath = '/api/v1/reports/business-date'

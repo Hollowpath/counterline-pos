@@ -4,6 +4,7 @@ import com.counterline.pos.auth.DashboardUser;
 import com.counterline.pos.common.BadRequestException;
 import com.counterline.pos.dashboard.DashboardService.LiveSales;
 import com.counterline.pos.dashboard.SalesOverviewService.Overview;
+import com.counterline.pos.reports.ReportDtos.BusinessDate;
 import com.counterline.pos.outlet.OutletService.HistoricOutlet;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -65,6 +66,12 @@ class DashboardController {
             return overview.overview(DashboardUser.of(jwt), RelativePeriod.of(period), outletId);
         }
         return overview.overview(DashboardUser.of(jwt), from, to, outletId);
+    }
+
+    @Operation(summary = "Today's date in the business time zone, which the Reports page opens on")
+    @GetMapping("/business-date")
+    BusinessDate businessDate() {
+        return dashboard.businessDate();
     }
 
     @Operation(summary = "One of an outlet's reports (the names of the POS Reports list)")

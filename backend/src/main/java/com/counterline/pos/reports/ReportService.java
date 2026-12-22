@@ -2,6 +2,7 @@ package com.counterline.pos.reports;
 
 import com.counterline.pos.common.BadRequestException;
 import com.counterline.pos.outlet.OutletProperties;
+import com.counterline.pos.reports.ReportDtos.BusinessDate;
 import com.counterline.pos.reports.ReportDtos.CategoryItemTotal;
 import com.counterline.pos.reports.ReportDtos.CategorySales;
 import com.counterline.pos.reports.ReportDtos.CategoryTotal;
@@ -62,6 +63,11 @@ public class ReportService {
         this.queries = queries;
         this.zone = outlet.timeZone();
         this.clock = clock;
+    }
+
+    /** Today in the business time zone: the day the report screens open on, whatever the viewer's clock or zone says. */
+    public BusinessDate businessDate() {
+        return new BusinessDate(LocalDate.now(clock.withZone(zone)));
     }
 
     public SalesSummary salesSummary(Long outletId, LocalDate from, LocalDate to) {
@@ -204,7 +210,16 @@ public class ReportService {
                     + " clock events. Choose a shorter range.");
         }
         return new Timecards(from, to, events,
-                queries.openShifts(outletId, since -> Duration.between(since, now).compareTo(STALE_SHIFT) > 0), zone.getId());
+                queries.openShifts(outletId, since -> Duration.between(since, now).compareTo(STALE_SHIFT) > 0), browserZoneId(zone));
+    }
+
+    /**
+     * The zone as the browser's date formatting takes it: it refuses "Z" and the prefixed offsets ("GMT+08:00",
+     * "UTC+08:00") that {@link ZoneId} accepts, which would break the Timecards screen.
+     */
+    static String browserZoneId(ZoneId zone) {
+        String id = zone.normalized().getId();
+        return "Z".equals(id) ? "UTC" : id;
     }
 
     private record Range(Instant start, Instant end) {
