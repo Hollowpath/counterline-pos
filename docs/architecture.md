@@ -40,7 +40,7 @@ PostgreSQL 17. Schema is owned by Flyway (versioned migrations in `db/migration`
 
 ### Packaging
 
-`Dockerfile` has three stages: build the web apps (Node 22), build the API with the built web apps copied into its static resources (JDK 21), then a JRE-only runtime image running as a non-root user with a health check on `/actuator/health`. `.dockerignore` is an allowlist (only `backend/` and `frontend/`). `docker-compose.yml` provides a development database and, under the `app` profile, the whole image with a separate database.
+`Dockerfile` has four stages: build the web apps (Node 22), install the Maven distribution (a stage of its own so that CI can cache it), build the API with the built web apps copied into its static resources (JDK 21), then a JRE-only runtime image running as a non-root user with a health check on `/actuator/health`. `.dockerignore` is an allowlist (only `backend/` and `frontend/`). `docker-compose.yml` provides a development database and, under the `app` profile, the whole image with a separate database.
 
 ## AWS deployment (temporary)
 
