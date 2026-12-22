@@ -151,8 +151,35 @@ jobs:
         with:
           persist-credentials: false
 
+      # A builder of its own, empty at the start of every run, that can use the GitHub Actions cache.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Only the stage that downloads Maven is cached between runs (see the Dockerfile). This restores it
+      # into the builder, or downloads it and saves it. A cache that cannot be written does not fail the job.
+      - name: Build the Maven distribution stage, cached between runs
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_SUMMARY: false
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          target: maven-dist
+          cache-from: type=gha,scope=maven-dist
+          cache-to: type=gha,scope=maven-dist,mode=max,ignore-error=true
+
+      # No cache is imported or exported here, so every other layer is built afresh on each run, including
+      # the runtime stage's OS security updates. Maven comes from the step above, in the same builder.
       - name: Build the image
-        run: docker build -t counterline-pos:local .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_SUMMARY: false
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          load: true
+          provenance: false
+          tags: counterline-pos:local
 
       # Installs the same Trivy release the action used to install itself (v0.70.0), but separately, so a failed download
       # is visible and retried. The release tarball is pinned by SHA-256 (the value in the release's own checksums file
