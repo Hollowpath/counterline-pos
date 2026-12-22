@@ -33,13 +33,33 @@ function withoutBlocks(text) {
 
 const withoutCodeSpans = (text) => text.replace(/(?<!`)(`+)(?!`)(?:(?!\n\n)[\s\S])*?(?<!`)\1(?!`)/g, (span) => span.replace(/[^\n]/g, ''))
 
+// The parts of a heading whose source differs from the text GitHub shows. They are matched in one pass from the
+// left, so what is inside a code span or behind a backslash is never mistaken for markup.
+const INLINE = new RegExp(
+  [
+    /\\(?<escaped>[!-\/:-@[-`{-~])/, // a backslash escape: the character itself
+    /(?<ticks>`+)(?<code>[\s\S]*?[^`])\k<ticks>(?!`)/, // a code span: its contents, as written
+    /!\[[^\]]*\]\([^)]*\)/, // an image: nothing
+    /\](?:\([^)]*\)|\[[^\]]*\])/, // the target of a link: its text stays
+    /<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>/, // an HTML tag: nothing (an <https://…> autolink is not one)
+    /&(?:lt|gt|amp|quot);/, // an entity for punctuation, which an anchor drops anyway
+  ]
+    .map((part) => part.source)
+    .join('|'),
+  'g',
+)
+
 /** A heading's anchor, before numbering of repeats: GitHub's rule. */
 function slug(heading) {
+  // Underscores in code are literal, so they are set aside while the ones marking emphasis are removed.
+  const literal = (text) => text.replaceAll('_', '\uE000')
   return heading
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])/g, '$1')
-    .replace(/<[^>]+>/g, '')
+    .replace(INLINE, (...match) => {
+      const { escaped, code } = match.at(-1)
+      return literal(escaped ?? code ?? '')
+    })
     .replace(/(?<![\p{L}\p{N}])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu, '$2')
+    .replaceAll('\uE000', '_')
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
