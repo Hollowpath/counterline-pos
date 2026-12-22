@@ -50,6 +50,27 @@ test('ignores what is inside code and comments', () => {
   assert.deepEqual(broken({ 'README.md': text }), ['README.md:8 no such anchor: #not-a-heading'])
 })
 
+test('keeps what code spans, escapes and autolinks show, and drops real HTML tags', () => {
+  // Each anchor is what GitHub's Markdown API gives the heading.
+  const cases = {
+    'The `<tag>` element': 'the-tag-element',
+    'Use `Map<String, List<Integer>>` here': 'use-mapstring-listinteger-here',
+    '`a<b` and `c>d`': 'ab-and-cd',
+    '5 < 6 and 7 > 3': '5--6-and-7--3',
+    'A <b>bold `<i>` mix</b>': 'a-bold-i-mix',
+    'Nested <<b>i> brackets': 'nested-i-brackets',
+    'Escaped \\<div> text': 'escaped-div-text',
+    'Line<br/>break': 'linebreak',
+    'Entity &lt;x&gt; here': 'entity-x-here',
+    'An <https://example.org> autolink': 'an-httpsexampleorg-autolink',
+    'Generic List<T> bare': 'generic-list-bare',
+    '``code with ` tick <p>``': 'code-with--tick-p',
+    '_under_ and snake_case `__init__`': 'under-and-snake_case-__init__',
+    '_around `code`_ and [`linked`](x.md)': 'around-code-and-linked',
+  }
+  for (const [heading, anchor] of Object.entries(cases)) assert.deepEqual([...anchorsOf(`## ${heading}`)], [anchor], heading)
+})
+
 test('makes anchors from headings as GitHub does', () => {
   const headings = [
     '# End-to-end smoke tests (`frontend/e2e`)',

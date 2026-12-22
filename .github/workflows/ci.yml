@@ -240,7 +240,7 @@ jobs:
         working-directory: frontend
         run: npm run test:e2e
 
-      # The HTML report carries the accessibility scans' findings (frontend/e2e/axe.ts), reported but not yet blocking.
+      # The HTML report carries the accessibility scans' findings (frontend/e2e/axe.ts). A violation fails the tests.
       - name: Upload the Playwright report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

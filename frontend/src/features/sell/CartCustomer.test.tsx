@@ -27,7 +27,7 @@ describe('the selected customer in the cart', () => {
     await user.click(await screen.findByRole('button', { name: /pouch/i }))
     await user.click(await within(screen.getByRole('region', { name: 'Products' })).findByRole('button', { name: /pouch caramel/i }))
     const cart = within(screen.getByRole('complementary', { name: 'Current sale' }))
-    await user.click(cart.getByRole('button', { name: '+ Add customer' }))
+    await user.click(cart.getByRole('button', { name: /^\+ ?Add customer$/ }))
     await user.type(await screen.findByRole('searchbox', { name: 'Search customers' }), 'nur')
     await user.click(await screen.findByRole('button', { name: new RegExp(longName) }))
 

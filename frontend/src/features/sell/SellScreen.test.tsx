@@ -244,7 +244,7 @@ describe('SellScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: /popcorn pouch/i }))
     await user.click(await products().findByRole('button', { name: /pouch caramel/i }))
-    await user.click(screen.getByRole('button', { name: '+ Add customer' }))
+    await user.click(screen.getByRole('button', { name: /^\+ ?Add customer$/ }))
     await user.type(await screen.findByRole('searchbox', { name: 'Search customers' }), 'nur')
     await user.click(await screen.findByRole('button', { name: /Nur Aisyah/ }))
 
@@ -258,7 +258,7 @@ describe('SellScreen', () => {
     // The next sale starts without the customer.
     expect(cart.getByRole('heading', { name: 'No Sale' })).toBeInTheDocument()
     await user.click(cart.getByRole('button', { name: 'New Sale' }))
-    expect(cart.getByRole('button', { name: '+ Add customer' })).toBeInTheDocument()
+    expect(cart.getByRole('button', { name: /^\+ ?Add customer$/ })).toBeInTheDocument()
   })
 
   it('Place Order saves the sale unpaid and starts a new one', async () => {

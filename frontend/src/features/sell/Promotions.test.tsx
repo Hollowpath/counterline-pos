@@ -61,7 +61,7 @@ async function addItems(user: UserEvent, ...names: RegExp[]) {
 async function addMember(user: UserEvent) {
   const newSale = cart().queryByRole('button', { name: 'New Sale' })
   if (newSale) await user.click(newSale)
-  await user.click(cart().getByRole('button', { name: '+ Add customer' }))
+  await user.click(cart().getByRole('button', { name: /^\+ ?Add customer$/ }))
   await user.type(await screen.findByRole('searchbox', { name: 'Search customers' }), 'nur')
   await user.click(await screen.findByRole('button', { name: /Nur Aisyah/ }))
 }
