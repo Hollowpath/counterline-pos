@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { ApiError, getJson } from '../api/http'
 import { useApi } from '../api/useApi'
 import type { HistoricOutlet } from '../auth/types'
-import { addDays, todayIso } from '../lib/dates'
 import { formatRM, toSen } from '../lib/money'
 import { BarList, ColumnChart, TrendChart } from './charts'
 import { field } from './styles'
-import { dashboardPaths, type GivenTotal, type SalesFigures, type SalesOverview as Overview } from './types'
+import { dashboardPaths, type GivenTotal, type OverviewPeriod as Period, type SalesFigures, type SalesOverview as Overview } from './types'
 import { Card, Page, Segmented, Tile, Warning } from './ui'
 
 /** How often the figures refresh while a period that includes today is shown. */
@@ -17,8 +16,6 @@ const rm = (amount: number) => formatRM(toSen(amount))
 /** An outlet's name, with "(closed)" for one that has been closed since (its past sales stay in the figures). */
 const outletName = (outlet: HistoricOutlet | undefined) => (outlet === undefined ? undefined : outlet.closed ? `${outlet.name} (closed)` : outlet.name)
 
-type Period = 'today' | 'yesterday' | '7d' | '30d' | 'month'
-
 // Yesterday first thing in the morning; today through the day; the weeks and the month for trends.
 const PERIODS: { period: Period; label: string; previous: string }[] = [
   { period: 'today', label: 'Today', previous: 'yesterday' },
@@ -27,21 +24,6 @@ const PERIODS: { period: Period; label: string; previous: string }[] = [
   { period: '30d', label: '30 days', previous: 'the 30 days before' },
   { period: 'month', label: 'This month', previous: 'the days before' },
 ]
-
-function range(period: Period, today: string): { from: string; to: string } {
-  switch (period) {
-    case 'today':
-      return { from: today, to: today }
-    case 'yesterday':
-      return { from: addDays(today, -1), to: addDays(today, -1) }
-    case '7d':
-      return { from: addDays(today, -6), to: today }
-    case '30d':
-      return { from: addDays(today, -29), to: today }
-    case 'month':
-      return { from: `${today.slice(0, 8)}01`, to: today }
-  }
-}
 
 /** "12 Oct" from "2026-10-12". */
 function shortDate(iso: string): string {
@@ -73,10 +55,10 @@ export function SalesOverview() {
   const outlets = useApi<HistoricOutlet[]>(dashboardPaths.outletsWithClosed)
   const [period, setPeriod] = useState<Period>('7d')
   const [outletId, setOutletId] = useState<number | null>(null)
-  const [overview, setOverview] = useState<Overview | null>(null)
+  // The figures on screen, with the request they answer.
+  const [loaded, setLoaded] = useState<{ path: string; overview: Overview } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const { from, to } = range(period, todayIso())
-  const path = dashboardPaths.overview(from, to, outletId)
+  const path = dashboardPaths.overview(period, outletId)
 
   useEffect(() => {
     let stopped = false
@@ -85,7 +67,7 @@ export function SalesOverview() {
       try {
         const next = await getJson<Overview>(path)
         if (stopped) return
-        setOverview(next)
+        setLoaded({ path, overview: next })
         setError(null)
       } catch (caught) {
         if (!stopped) setError(caught instanceof ApiError ? caught.message : 'Offline')
@@ -100,9 +82,12 @@ export function SalesOverview() {
   }, [path])
 
   const outletList = outlets.status === 'success' ? outlets.data : []
-  const previous = PERIODS.find((entry) => entry.period === period)!.previous
+  const { label, previous } = PERIODS.find((entry) => entry.period === period)!
   // While a new period loads, the last one's figures stay up (dimmed).
-  const stale = overview !== null && (overview.from !== from || overview.to !== to || overview.outletId !== outletId)
+  const overview = loaded?.overview ?? null
+  const stale = loaded !== null && loaded.path !== path
+  // The dates are the server's; until it has answered for this selection, the period's name stands in.
+  const shown = overview === null || stale ? null : overview
 
   return (
     <Page
@@ -110,7 +95,7 @@ export function SalesOverview() {
       title="Overview"
       description={
         <>
-          {from === to ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`}
+          {shown === null ? label : shown.from === shown.to ? shortDate(shown.from) : `${shortDate(shown.from)} – ${shortDate(shown.to)}`}
           {' · '}
           {outletId === null ? (outletList.length === 1 ? outletList[0].name : 'All outlets') : outletName(outletList.find((o) => o.id === outletId))}
         </>
