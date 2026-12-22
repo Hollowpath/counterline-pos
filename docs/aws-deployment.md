@@ -2,6 +2,17 @@
 
 **Runtime state.** The repository provides no continuously hosted environment. Deployments are external, owner-managed and created on demand; the repository describes what can be deployed, and these docs cannot assert live external state.
 
+**Deployment model.** A deployment is an exercise with an end: the owner deploys the stack by hand, checks it, and destroys it. It is not a service that is updated in place. The image tag written in the stack source is only what was last committed there, not a sign that anything is running; a new deployment builds an image from the chosen commit and sets the tag ([checklist](aws-release-checklist.md)).
+
+**Recorded deployments.** Each is evidence about its own commit and run:
+
+| Record | Commit | Checked | Torn down |
+| --- | --- | --- | --- |
+| [31 October 2026](deployment-verification-2026-10-31.md) | `9cc8d2e813e9` | A 21-step browser run against the live application | Stack and repository deleted; one empty log group remained |
+| [3 December 2026](deployment-verification-2026-12-03.md) | `2f493c8` | First-run bootstrap and one manual sale seen at the till and head office | Stack, repository and that run's log group deleted; the older October log group remained |
+
+Changes merged after `2f493c8`, including later dependency upgrades and the business-date and time-zone fixes, are in neither record.
+
 **What exists.** A GitHub Actions workflow (`.github/workflows/ci.yml`) builds and tests the backend, frontend and CDK stack, and scans and smoke-tests the packaged image. The owner-managed AWS CDK stack in `infrastructure/` (TypeScript) is reproducible and was designed for temporary, owner-run deployments. It defines:
 
 - a private Amazon ECR repository for the application image (immutable tags, scan on push, the five most recent images kept, retained if the stack is deleted);

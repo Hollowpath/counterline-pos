@@ -20,7 +20,10 @@ A useful report names the affected component, how to reproduce the problem, and 
 ## Out of scope
 
 - The sample accounts, the `pos`/`pos` database credentials in `docker-compose.yml`, and the `local` profile's PIN pepper and JWT key are public by design and for localhost use only (see the [README](README.md#run-locally)).
-- Dependency advisories already assessed in [engineering-readiness.md](docs/engineering-readiness.md#accepted-dependency-advisories).
+
+A dependency advisory is **not** out of scope just because it is listed in [repository-security.md](docs/repository-security.md#dependency-advisories) or assessed in [engineering-readiness.md](docs/engineering-readiness.md#accepted-dependency-advisories). Reports are welcome, especially ones showing how it affects this application or why a recorded assessment is wrong.
+
+The automated checks and security settings are described in [docs/repository-security.md](docs/repository-security.md).
 
 ## What to expect
 

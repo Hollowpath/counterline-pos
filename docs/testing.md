@@ -66,6 +66,10 @@ To use another address, set `E2E_BASE_URL`. If port 8090 is already taken or the
 
 Each full run of the suite records two synthetic sales in the database it runs against: one cash sale in `till.e2e.ts` and one in the Overview test of `a11y.e2e.ts`. The Visa test submits nothing. A run writes the HTML report to `frontend/playwright-report` (open it with `npx playwright show-report`), which is not committed. The database starts empty the first time a new Compose project name is used. Reusing `counterline-demo` keeps its data, because ordinary `down` removes containers and networks but preserves volumes, so repeated runs accumulate sales; a new project name, or the explicit `down -v` above, gives an empty one. These tests prove that the packaged application serves all three web apps (POS, customer display and dashboard) and completes one sign-in and a sale; they are not a regression suite.
 
+### A recorded walkthrough
+
+Besides the checked-in tests, an automated Chromium walkthrough of the README path was run once, on 3 December 2026, against commit `abd4481` on a fresh local Compose database: the till showed "RM16.00 paid" and the Head Office dashboard one order and RM16.00 net sales for Counterline Bukit Bintang. It is an observation of that commit, not a test that repeats.
+
 ### Static checks
 
 - `npm run lint` (ESLint with TypeScript and React hooks rules).
@@ -117,7 +121,7 @@ npm ci
 npm test
 ```
 
-Synthesis tests show what the template asks for, not what AWS does with it. They say nothing about whether anything is deployed: the repository provides no continuously hosted environment, and deployments are external, owner-managed and created on demand. After a deploy the owner checks the result by hand; these checks are not automated and their results are not recorded here, apart from one dated run in [deployment-verification-2026-10-31.md](deployment-verification-2026-10-31.md): the load balancer target is healthy, `/actuator/health` answers through the load balancer from the owner's address, the application logs reach CloudWatch, sign-in works after first-run bootstrap, and the database is not reachable from outside the VPC.
+Synthesis tests show what the template asks for, not what AWS does with it. They say nothing about whether anything is deployed: the repository provides no continuously hosted environment, and deployments are external, owner-managed and created on demand. After a deploy the owner checks the result by hand; these checks are not automated and their results are not recorded here, apart from two dated deployments ([31 October](deployment-verification-2026-10-31.md) and [3 December 2026](deployment-verification-2026-12-03.md)). The checks are: the load balancer target is healthy, `/actuator/health` answers through the load balancer from the owner's address, the application logs reach CloudWatch, sign-in works after first-run bootstrap, and the database is not reachable from outside the VPC.
 
 ## Limitations
 
@@ -125,7 +129,7 @@ Synthesis tests show what the template asks for, not what AWS does with it. They
 - **Browser coverage is smoke tests plus three blocking accessibility scans** (above): the scans fail CI on axe violations only, and axe finds only some accessibility problems, so a clean scan would not prove a screen accessible. No other screen, role, payment method or failure path is driven through a browser, there is no cross-browser run, and the only phone-width coverage is the cart test in `till.e2e.ts`.
 - **No contract tests** between frontend and backend types or between the dashboard and the API.
 - **No coverage measurement** is configured, so coverage is unknown.
-- **No source-dependency scan in CI.** The Trivy scan covers the built image, not the lock files as such. Dependabot opens version-update pull requests (`.github/dependabot.yml`), but whether Dependabot alerts and security updates are enabled is a repository setting that is not recorded here.
+- **No full source-dependency audit in CI.** Dependency review checks only what a pull request changes, and the Trivy scan covers the built image, not the lock files as such. Alert settings and the advisories currently known are in [repository-security.md](repository-security.md).
 - **No performance, load or penetration testing.** Concurrency behaviour (locking, idempotent payments) is covered only to the extent the integration tests exercise it.
 - **Docker is a hard requirement** for the backend tests. They fail without a running Docker daemon.
 - **Local state.** Running the API (not the tests) against the shared Compose database runs migrations on it.

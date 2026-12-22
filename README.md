@@ -6,38 +6,7 @@ A multi-outlet retail point-of-sale system built with Spring Boot, PostgreSQL, R
 
 All data is synthetic. Payments are recorded, not processed, and the project is a demo, not production-ready (see [Status and limits](#status-and-limits)).
 
-## Try the central flow
-
-A cashier records a sale at one outlet, and head office sees the resulting business data. This is the shortest path through that story, using the packaged local application.
-
-1. Start it from the repository root in its own Compose project, so it gets a fresh demo database: `docker compose -p counterline-demo --profile app up --build -d app` (needs Docker; port 8090 must be free, so stop or move any other app already using it first). Naming only the `app` service starts just the packaged app and its own database, not the development database. Wait until `http://localhost:8090/actuator/health` reports `"status":"UP"`; if it does not, read `docker compose -p counterline-demo --profile app logs app`. More under [Run in Docker](#run-in-docker).
-2. Open the POS at `http://localhost:8090/` and choose **Counterline Bukit Bintang**.
-3. Set up the till with manager PIN `999999`.
-4. Sign in as cashier **Aisyah Rahman** with PIN `111111`.
-5. Open the register if it is closed: open the menu (the button at the bottom-left of the till), choose **Manage Register**, choose **Open Register** if the register is closed, confirm the opening float of RM0.00, then choose **Point of Sale** in the menu to go back to the till.
-6. Add **White Stand Pouch → WSP Caramel**.
-7. Choose **Pay → Cash → Confirm payment**.
-8. Expect **Sale complete**, showing RM16.00 paid.
-9. Open the dashboard at `http://localhost:8090/dashboard.html` and sign in as Head Office with `admin@counterline.test` / `counterline-demo`.
-10. On **Overview**, choose the **Today** period (the page opens on **7 days**) and the **Counterline Bukit Bintang** outlet filter (it starts on **All outlets**). On a fresh demo database where this was the only sale recorded, expect **Orders 1** and **Net sales RM16.00**. Optionally open **Items & Prices** and confirm WSP Caramel is RM16.00.
-
-Every credential here is a public, localhost-only demo credential for synthetic data. No private account is needed.
-
-**Fresh database, and cleanup.** A Compose project keeps its database in its own volume, and that database starts empty the first time a new project name is used. Reusing `counterline-demo` keeps its data, so re-running the walkthrough in it, or running the Playwright smoke tests against it (each full run records two sales), adds to the Overview figures. Use the same `-p counterline-demo` on every command for this walkthrough. When you are done, stop it with `docker compose -p counterline-demo --profile app down`, which removes the containers and network and preserves the volumes. Deleting the demo data is a separate, explicit choice for this disposable project only: `docker compose -p counterline-demo --profile app down -v` removes the volumes of the `counterline-demo` project and no other project's. The demo seeds a catalogue, outlets and staff but no sales, and Overview counts an order on the day it was paid, less refunds, so a single cash sale of RM16.00 is expected to give one order and RM16.00 net sales (`SalesOverviewService`). A sale is filed under its date in the business time zone (`Asia/Kuala_Lumpur` by default, set with `POS_OUTLET_TIME_ZONE`), and the server counts Overview's **Today**, **Yesterday**, **7 days**, **30 days** and **This month** from today in that zone, so they do not depend on the browser's time zone. This expectation comes from reading the code, and it was also observed on 3 December 2026: an automated Chromium walkthrough against commit `abd4481`, on a fresh local Compose database, showed "RM16.00 paid" at the till and, on the Head Office dashboard, one order and RM16.00 net sales for Counterline Bukit Bintang. That was a one-off run, separate from the checked-in smoke tests and their assertions described below. **Reports**, on the till and on the dashboard, also opens on today in that zone, as the server has it; a Reports screen left open past midnight keeps its dates until it is opened again.
-
-**What is checked how.**
-
-- *Expected results of this walkthrough:* the Sale complete dialog reads RM16.00 paid, and Overview shows one order and RM16.00 net sales for Counterline Bukit Bintang today.
-- *Verified by the Playwright smoke tests:* `till.e2e.ts` sets up the till, signs in, opens the register if needed, adds WSP Caramel, checks the cart total is RM16.00, pays in cash and checks that the **Sale complete** dialog appears. `dashboard.e2e.ts` checks head-office sign-in, that the sales overview appears and that WSP Caramel is priced at 16.00 in Items & Prices. The Overview test in `a11y.e2e.ts` walks the whole path: it reads Today's figures for Counterline Bukit Bintang, records an RM16.00 cash sale at the till, checks the "RM16.00 paid" text, and checks that orders rose by exactly one and net sales by exactly RM16.00, so earlier sales in the database do not matter. It runs the dashboard in a browser time zone whose date differs from the business date. Each full run of the suite records two sales in the database it runs against (one from `till.e2e.ts`, one from the Overview test in `a11y.e2e.ts`). CI runs these files against the packaged image, and also three axe accessibility scans (the till with a cart, the payment dialog after a Visa payment submitted without a reference, and the Head Office Overview). A scan fails the run on any axe violation; axe's "incomplete" items are listed for manual review and never fail it. Only those three states are scanned, and automated rules catch only part of what accessibility needs. The scan findings are in the Playwright HTML report, kept as a CI artifact for 14 days, including when a scan fails.
-- To rerun the smoke tests yourself, follow the full setup (building the image, waiting for health, installing frontend dependencies and Playwright Chromium) in [docs/testing.md](docs/testing.md#end-to-end-smoke-tests-frontende2e).
-
-## Inspectable engineering decisions
-
-- **Separate authorization channels.** Till, dashboard, display and single-action approval tokens are different channels, so a token for one is refused on another. A manager approval token is short-lived, tied to one operation and single-use, and protects discounts, voids and refunds. See `CustomerDisplayIntegrationTest.aDisplayTokenOpensOnlyTheDisplayApiAndAStaffTokenCannotUseIt`, `ManagerApprovalIntegrationTest.onlyADiscountApprovalApprovesADiscount` and `StaffSessionRevocationIntegrationTest`. To see it, void or refund an order in the POS: it asks for a manager PIN (`999999`).
-- **Money and order state.** Recording a payment is idempotent: a retried request with the same client request id returns the already-paid order instead of paying twice. Optimistic locking guards orders, registers, staff and outlets, and pessimistic locks guard loyalty balances. See `CheckoutApiIntegrationTest` (`retryingWithTheSameClientRequestIdReturnsTheOriginalOrder`, `concurrentDuplicateSubmissionsRecordTheSaleOnce`). These tests run against a real PostgreSQL container: `(cd backend && ./mvnw test)`.
-- **One packaged image, tested as shipped.** The Docker image serves the API and all three web apps from one origin. The CI packaged-image job builds it, scans it with Trivy, starts it with Compose and runs the Playwright smoke tests against it. To reproduce locally, follow the smoke-test setup in [docs/testing.md](docs/testing.md#end-to-end-smoke-tests-frontende2e).
-
-The rest of the engineering detail (multi-outlet model, database, CI, AWS) is under [Engineering details](#engineering-details).
+**In five minutes:** [see the three interfaces](#the-three-interfaces), [record a sale and find it at head office](#try-the-central-flow), then check [the engineering decisions](#engineering-decisions) and [what has been verified](#verification).
 
 ## The three interfaces
 
@@ -55,25 +24,54 @@ The rest of the engineering detail (multi-outlet model, database, CI, AWS) is un
 | --- | --- |
 | ![Customer display showing the order and member prompt](docs/screenshots/customer-display.png) | ![Dashboard overview with sales figures for the outlets](docs/screenshots/dashboard-overview.png) |
 
-Screenshots show the local sample catalogue and synthetic sales, captured from the packaged app. The first three show one RM48 example cart (two WSP Caramel and one WSP BBQ), which is different from the single RM16.00 sale in the walkthrough above. The dashboard screenshot shows four earlier synthetic orders (RM230.00) for the 7-day period across all outlets, not the result of the walkthrough. The full feature list is in [docs/features.md](docs/features.md).
+Screenshots show the local sample catalogue and synthetic sales, captured from the packaged app; none was taken on AWS. The first three show one RM48 example cart (two WSP Caramel and one WSP BBQ), which is different from the single RM16.00 sale in the [walkthrough below](#try-the-central-flow). The dashboard screenshot shows four earlier synthetic orders (RM230.00) for the 7-day period across all outlets, not the result of the walkthrough. The full feature list is in [docs/features.md](docs/features.md).
 
-## Engineering details
+## Try the central flow
 
-- **Multi-outlet model.** Each outlet has its own staff, till devices and cash registers. All outlets share one configured business time zone, which defines report days, receipts and promotion dates.
-- **Authentication and authorization.** Stateless JWT with separate channels for till, dashboard, display and single-action approval, so a token for one cannot be used on another. Staff PINs are hashed with a server-side pepper, dashboard passwords with BCrypt, and failed attempts are throttled with counts stored in PostgreSQL. Tokens end when a person is deactivated or their PIN, role or outlet changes.
-- **Sensitive actions need a manager.** Discount approvals, voids and refunds take a short-lived, single-use approval token tied to one operation; used tokens are recorded in the database.
-- **Transaction handling.** Money is `BigDecimal` in the API and integer sen in the browser. Recording a payment is idempotent: a retried request with the same client request id returns the already-paid order instead of recording the payment a second time (there is no payment gateway). Optimistic locking guards orders, registers, staff and outlets, and pessimistic locks guard loyalty balances. Catalogue edits are version-checked and a stale edit gets a 409. Reports count events on the day they happened.
-- **Database.** PostgreSQL 17 with Flyway-managed migrations and Hibernate set to validate only. Staff changes are written to an audit table in the same transaction.
-- **Testing.** Backend integration tests run against a real PostgreSQL container with Testcontainers; frontend tests use Vitest and Testing Library; Playwright smoke tests drive the packaged app in a browser. What each layer does and does not prove is in [docs/testing.md](docs/testing.md).
-- **CI.** GitHub Actions runs five jobs on every push to `main` and every pull request: backend `verify` (including the Testcontainers tests); frontend lint, tests and build; infrastructure (CDK) build and tests; and a packaged-image job that builds the Docker image, scans it with Trivy (fixable HIGH and CRITICAL vulnerabilities fail the job), starts it with Compose, waits for the health check and runs the Playwright smoke tests; and a check of the links, anchors and image paths in the Markdown files. Pull requests also get GitHub Dependency Review, which fails on a newly introduced HIGH or CRITICAL advisory. Third-party actions are pinned to commit hashes.
-- **Docker.** One multi-stage image runs the API and serves the three web apps from the same origin, as a non-root user with a health check. Docker Compose runs it locally.
-- **AWS infrastructure as code.** A CDK (TypeScript) stack defines ECR, a two-AZ VPC, an owner-restricted load balancer, Fargate, an encrypted PostgreSQL instance on RDS, Secrets Manager and CloudWatch logs. It was deployed on demand and exercised end to end, then destroyed: see the [dated verification record](docs/deployment-verification-2026-10-31.md). Nothing is hosted continuously.
+A cashier records a sale at one outlet, and head office sees the resulting business data. This is the shortest path through that story, using the packaged local application.
+
+1. Start it from the repository root in its own Compose project, so it gets a fresh demo database: `docker compose -p counterline-demo --profile app up --build -d app` (needs Docker; port 8090 must be free, so stop or move any other app already using it first). Naming only the `app` service starts just the packaged app and its own database, not the development database. Wait until `http://localhost:8090/actuator/health` reports `"status":"UP"`; if it does not, read `docker compose -p counterline-demo --profile app logs app`. More under [Run in Docker](#run-in-docker).
+2. Open the POS at `http://localhost:8090/` and choose **Counterline Bukit Bintang**.
+3. Set up the till with manager PIN `999999`.
+4. Sign in as cashier **Aisyah Rahman** with PIN `111111`.
+5. Open the register if it is closed: open the menu (the button at the bottom-left of the till), choose **Manage Register**, choose **Open Register** if the register is closed, confirm the opening float of RM0.00, then choose **Point of Sale** in the menu to go back to the till.
+6. Add **White Stand Pouch → WSP Caramel**.
+7. Choose **Pay → Cash → Confirm payment**.
+8. Expect **Sale complete**, showing RM16.00 paid.
+9. Open the dashboard at `http://localhost:8090/dashboard.html` and sign in as Head Office with `admin@counterline.test` / `counterline-demo`.
+10. On **Overview**, choose the **Today** period (the page opens on **7 days**) and the **Counterline Bukit Bintang** outlet filter (it starts on **All outlets**). On a fresh demo database where this was the only sale recorded, expect **Orders 1** and **Net sales RM16.00**. Optionally open **Items & Prices** and confirm WSP Caramel is RM16.00.
+
+Every credential here is a public, localhost-only demo credential for synthetic data. No private account is needed.
+
+**Database and cleanup.** A Compose project keeps its database in its own volume, which starts empty the first time a project name is used, so reusing `counterline-demo` adds to the Overview figures. `docker compose -p counterline-demo --profile app down` stops the app and keeps the data; adding `-v` also deletes this project's volumes, and no other project's. "Today" is the date in the business time zone (`Asia/Kuala_Lumpur` by default), not the browser's.
+
+This path is also an automated test: it records an RM16.00 cash sale and checks that Today's orders and net sales for that outlet rise by exactly one and RM16.00 ([what the tests assert](docs/testing.md#end-to-end-smoke-tests-frontende2e)).
+
+## Engineering decisions
+
+- **Separate authorization channels.** Till, dashboard, display and single-action approval tokens are different channels, so a token for one is refused on another. Tokens end when a person is deactivated or their PIN, role or outlet changes. Tests: `CustomerDisplayIntegrationTest.aDisplayTokenOpensOnlyTheDisplayApiAndAStaffTokenCannotUseIt`, `StaffSessionRevocationIntegrationTest`.
+- **Sensitive actions need a manager.** Discount approvals, voids and refunds take a short-lived, single-use token tied to one operation; used tokens are recorded in the database. Test: `ManagerApprovalIntegrationTest.onlyADiscountApprovalApprovesADiscount`. To see it, void or refund an order in the POS (manager PIN `999999`).
+- **Money and order state.** Money is `BigDecimal` in the API and integer sen in the browser. A retried payment with the same client request id returns the already-paid order instead of recording it twice. Optimistic locking guards orders, registers, staff and outlets; pessimistic locks guard loyalty balances. Tests: `CheckoutApiIntegrationTest` (`retryingWithTheSameClientRequestIdReturnsTheOriginalOrder`, `concurrentDuplicateSubmissionsRecordTheSaleOnce`), against a real PostgreSQL container.
+- **One business time zone.** Report days, receipts and promotion dates follow the configured zone, not the server's or the browser's.
+- **One packaged image, tested as shipped.** The Docker image serves the API and all three web apps from one origin, as a non-root user. CI builds it, scans it, starts it and drives it in a browser.
+- **Temporary AWS deployments.** An AWS CDK stack (ECR, two-AZ VPC, owner-restricted load balancer, Fargate, encrypted RDS PostgreSQL, Secrets Manager, CloudWatch logs) is deployed only for an exercise and then destroyed. Nothing is hosted continuously.
+
+The reasoning and the trade-offs are in [docs/architecture.md](docs/architecture.md#design-decisions).
+
+## Verification
+
+| Evidence | What it covers | What it does not |
+| --- | --- | --- |
+| [CI](.github/workflows/ci.yml), on pull requests and `main` | Backend tests against real PostgreSQL, frontend lint, tests and build, infrastructure synthesis tests, documentation links, and a Trivy-scanned image driven by Playwright with blocking axe scans of three states. Pull requests also get Dependency Review | No deployed environment, load or cross-browser testing; axe finds only some accessibility problems |
+| [CodeQL and repository settings](docs/repository-security.md) | Code scanning, secret scanning, Dependabot and the rules for `main`, with open findings listed | A dated reading of settings that can change without a commit |
+| [AWS, 31 October 2026](docs/deployment-verification-2026-10-31.md), commit `9cc8d2e813e9` | A temporary deployment driven through a 21-step browser run, then destroyed | One run, one address, plain HTTP, cash only, no negative cases |
+| [AWS, 3 December 2026](docs/deployment-verification-2026-12-03.md), commit `2f493c8` | A second temporary deployment: first-run bootstrap and one manual till-to-dashboard check, then destroyed | One order; no payment provider was contacted. Later changes are in no recorded deployment |
 
 ## Stack
 
 | Layer | Technology |
 | --- | --- |
-| API | Java 21, Spring Boot 4.1, Spring Security (stateless JWT), Spring Data JPA, Flyway |
+| API | Java 21, Spring Boot 4.2, Spring Security (stateless JWT), Spring Data JPA, Flyway |
 | Database | PostgreSQL 17 |
 | Web apps | React 19, TypeScript, Vite 7, Tailwind CSS 4 (three entry pages from one codebase) |
 | Tests | JUnit with Testcontainers; Vitest with Testing Library; Playwright |
@@ -151,21 +149,12 @@ From the repository root: `(cd backend && ./mvnw test)` (needs Docker) and `(cd 
 
 - A demo with synthetic data. There is no payment-gateway integration, tax or fiscal printing, offline till mode or multi-tenant isolation.
 - The AWS stack is temporary and owner-run: HTTP only, one task, a single-AZ database, no alarms or autoscaling, and no automated deployment pipeline. CI never publishes an image or touches AWS.
+- No formal accessibility audit, load or penetration test, or tested database restore.
 - Deliberately deferred controls, each with the trigger that would bring it in, are listed in [docs/engineering-readiness.md](docs/engineering-readiness.md).
 
 ## Documentation
 
-- [Features](docs/features.md): the full feature list
-- [Architecture](docs/architecture.md): components, security model, design decisions, AWS topology
-- [Testing](docs/testing.md): test layers, commands and what they do not cover
-- [Configuration and first-run set-up](docs/configuration.md): environment variables and bootstrapping a fresh database
-- [AWS deployment status and roadmap](docs/aws-deployment.md): what the stack defines, cost, and what is planned
-- [AWS release checklist](docs/aws-release-checklist.md): on-demand deploy and teardown runbook
-- [Deployment verification, 2026-10-31](docs/deployment-verification-2026-10-31.md): record of one temporary deployment and its checks
-- [Deployment verification, 2026-12-03](docs/deployment-verification-2026-12-03.md): record of a second temporary deployment, first-run bootstrap and a manual till and dashboard check
-- [Engineering readiness](docs/engineering-readiness.md): scope, evidence policy, known gaps
-- [infrastructure/README.md](infrastructure/README.md): operator guide for the CDK stack
-- [Security policy](SECURITY.md): supported version and how to report a vulnerability
+The [documentation index](docs/README.md) lists every page. Start with [features](docs/features.md), [architecture](docs/architecture.md), [testing](docs/testing.md), [repository security](docs/repository-security.md) or [engineering readiness](docs/engineering-readiness.md). Vulnerabilities: [SECURITY.md](SECURITY.md).
 
 ## License
 
