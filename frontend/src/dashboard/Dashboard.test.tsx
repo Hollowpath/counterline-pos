@@ -60,7 +60,7 @@ function stubApi({ emptyCatalogue = false, closedOutletInHistory = false, onlyCl
   let orderRefused = false
   // changedElsewhere: another admin saves item 7 first, so the first edit of it is refused (409) and a reload shows theirs.
   let elsewhereSaved = false
-  const calls: { key: string; body: unknown }[] = []
+  const calls: { key: string; search: string; body: unknown }[] = []
   // The catalogue is kept as state so folders and items added through the API show on the next read.
   const catalogue: { id: number; version?: number; name: string; tab: string | null; row?: number; col?: number; countsForPromotions?: boolean;
     items: Record<string, unknown>[] }[] = emptyCatalogue ? [] : [
@@ -75,7 +75,7 @@ function stubApi({ emptyCatalogue = false, closedOutletInHistory = false, onlyCl
     const url = new URL(String(input), 'http://pos.test')
     const key = `${init.method ?? 'GET'} ${url.pathname}`
     const body = init.body ? JSON.parse(String(init.body)) : null
-    calls.push({ key, body })
+    calls.push({ key, search: url.search, body })
     if (key === 'PUT /api/v1/dashboard/catalog/folders/1' && body.name === 'Boom') {
       return json({ title: 'Conflict', detail: 'A folder named Boom already exists' }, 409)
     }
@@ -89,6 +89,8 @@ function stubApi({ emptyCatalogue = false, closedOutletInHistory = false, onlyCl
           : json({ token: 'admin-jwt', expiresAt: '2999-01-01T00:00:00Z', name: 'Head Office', role: 'ADMIN', outlet: null })
       case 'POST /api/v1/dashboard/auth/logout':
         return new Response(null, { status: 204 })
+      case 'GET /api/v1/dashboard/business-date':
+        return json({ date: '2026-10-13' })
       case 'GET /api/v1/dashboard/live':
         return json(live(manager ? [outlets[1]] : outlets))
       case 'GET /api/v1/dashboard/overview':
@@ -884,5 +886,26 @@ describe('back-office dashboard', () => {
     await user.selectOptions(await screen.findByLabelText('Outlet'), '3')
     expect(await screen.findByText('Net Sales')).toBeInTheDocument()
     expect(calls.some((call) => call.key === 'GET /api/v1/dashboard/outlets/3/reports/sales-summary')).toBe(true)
+  })
+
+  it('opens the reports on the business date, not the browser’s', async () => {
+    // 07:59 on the 13th in Kuala Lumpur; a UTC browser still says the 12th.
+    vi.stubEnv('TZ', 'UTC')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-12T23:59:00Z'))
+    try {
+      const calls = stubApi()
+      const user = userEvent.setup()
+      await logInAsHeadOffice(user)
+      await user.click(await nav().findByRole('button', { name: 'Reports' }))
+
+      expect(await screen.findByText('Net Sales')).toBeInTheDocument()
+      expect(calls.filter((call) => call.key.endsWith('/reports/sales-summary')).map((call) => call.search))
+        .toEqual(['?from=2026-10-13&to=2026-10-13'])
+      expect(screen.getByLabelText('From')).toHaveValue('2026-10-13')
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
   })
 })

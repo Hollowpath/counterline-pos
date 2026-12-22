@@ -41,6 +41,7 @@ export function DashboardReports() {
           key={outlet.id}
           outletName={outlet.name}
           pathFor={(name, from, to) => dashboardPaths.report(outlet.id, name, from, to)}
+          todayPath={dashboardPaths.businessDate}
           onCloseShift={async (staffId, outAtLocal, reason) => {
             // The wall-clock time as typed: the server reads it in the business time zone.
             await postJson(dashboardPaths.closeShift(outlet.id, staffId), { outAtLocal, reason })
