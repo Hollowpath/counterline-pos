@@ -35,6 +35,10 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      # Downloads only when the cache above holds no copy of Maven.
+      - name: Install Maven (a failed download is retried)
+        run: sh .mvn/fetch-maven.sh
+
       - name: Test and package
         run: sh ./mvnw -B verify
 

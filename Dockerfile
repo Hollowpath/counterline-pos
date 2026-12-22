@@ -22,7 +22,7 @@ WORKDIR /backend
 # Dependencies first, so they stay cached while only the source changes.
 COPY backend/.mvn/ .mvn/
 COPY backend/mvnw backend/pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
+RUN chmod +x mvnw && sh .mvn/fetch-maven.sh && ./mvnw -B -q dependency:go-offline
 COPY backend/src/ src/
 COPY --from=frontend /frontend/dist/ src/main/resources/static/
 RUN ./mvnw -B -q -DskipTests package \
