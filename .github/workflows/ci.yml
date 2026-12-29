@@ -32,8 +32,22 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/pom.xml
+
+      # The Maven artifacts, shared with the image job below, which only restores them. A new pom.xml starts from
+      # the newest earlier copy and saves its own, if this job passes. GitHub lets a pull request read the caches
+      # of main but not write them. Raise "v1" in both jobs to start again from nothing.
+      - name: Cache Maven dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-repo-v1-${{ hashFiles('backend/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-repo-v1-
+
+      - name: Cache the Maven distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-dists-v1-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
 
       # Downloads only when the cache above holds no copy of Maven.
       - name: Install Maven (a rate-limited or failing server is retried)
@@ -168,8 +182,22 @@ jobs:
           cache-from: type=gha,scope=maven-dist
           cache-to: type=gha,scope=maven-dist,mode=max,ignore-error=true
 
-      # Imports the same cache: after a cache hit the step above has not pulled the layers into the builder,
-      # and without this the download would run again here. The cache holds only the maven-dist stage and
+      # What the backend job cached, for the image build to start from, so that it asks Maven Central only for what
+      # is missing. Restore only: this job never saves it. The two jobs run side by side, so after a pom.xml change
+      # this is usually the previous copy.
+      - name: Restore the Maven dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-repo-v1-${{ hashFiles('backend/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-repo-v1-
+
+      # The build context below has to exist, also when nothing was restored.
+      - name: Make sure the Maven repository exists
+        run: mkdir -p "$HOME/.m2/repository"
+
+      # Imports the maven-dist cache: after a cache hit the step above has not pulled the layers into the builder,
+      # and without this the download would run again here. That cache holds only the maven-dist stage and
       # nothing is exported, so every other layer is built afresh, including the runtime stage's OS security
       # updates. A reused step still logs the cached layers being pulled and extracted.
       - name: Build the image
@@ -183,6 +211,7 @@ jobs:
           provenance: false
           tags: counterline-pos:local
           cache-from: type=gha,scope=maven-dist
+          build-contexts: m2seed=/home/runner/.m2/repository
 
       # Installs the same Trivy release the action used to install itself (v0.70.0), but separately, so a failed download
       # is visible and retried. The release tarball is pinned by SHA-256 (the value in the release's own checksums file
@@ -228,6 +257,9 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           skip-setup-trivy: true
+          # The action's own cache is off: it saved about 1.1 GB for each day and branch, most of the repository's
+          # cache allowance. Each run downloads the current vulnerability databases instead.
+          cache: false
           image-ref: counterline-pos:local
           format: table
           vuln-type: os,library

@@ -28,11 +28,17 @@ COPY backend/mvnw ./
 RUN chmod +x mvnw && sh .mvn/fetch-maven.sh
 
 # ---- 3. The API, with the web apps as its static files ----
+# Maven artifacts to start from. Empty, unless the build passes a local repository as a context of this name, as CI
+# does with its cached one (--build-context m2seed=<directory>). Maven downloads whatever is not in it.
+FROM scratch AS m2seed
+
 FROM maven-dist AS backend
-# Dependencies first, so they stay cached while only the source changes.
+COPY --from=m2seed / /root/.m2/repository/
+# Dependencies first, so they stay cached while only the source changes. Not from a seeded repository: go-offline
+# also fetches several hundred files that the build never uses, and packaging below fetches whatever is missing.
 COPY backend/.mvn/ .mvn/
 COPY backend/pom.xml ./
-RUN ./mvnw -B -q dependency:go-offline
+RUN [ -d /root/.m2/repository/org ] || ./mvnw -B -q dependency:go-offline
 COPY backend/src/ src/
 COPY --from=frontend /frontend/dist/ src/main/resources/static/
 RUN ./mvnw -B -q -DskipTests package \
